@@ -2,6 +2,7 @@ import type { Language } from "./landing-content";
 
 interface HomeContent {
   hero: { title: string; description: string; action: string };
+  filmTitle: string;
   pricing: { title: string; trial: string; checkPrice: string };
   guide: { title: string; organizations: string; ministry: string; institute: string; points: string[]; action: string };
   uses: { title: string; description: string; cards: { title: string; description: string }[] };
@@ -15,6 +16,7 @@ export const homeContent: Record<Language, HomeContent> = {
       title: "TOPIK II 실력을\n확인해보세요.",
       description: "TOPIK II 읽기와 듣기 50문항을 실전 또는 연습 모드로 풀고,\n정확한 응답 분석과 오답 해설을 확인할 수 있습니다.",
     },
+    filmTitle: "TOPIQ 소개 영상",
     pricing: { title: "일단 무료로 시작하세요.", trial: "7일 무료 체험", checkPrice: "지금 혜택 확인하기" },
     guide: {
       title: "TOPIK 시험이란 무엇인가요?", organizations: "TOPIK 주관 기관", ministry: "대한민국 교육부", institute: "국립국제교육원",
@@ -47,6 +49,7 @@ export const homeContent: Record<Language, HomeContent> = {
       title: "Find out where you stand in TOPIK II.",
       description: "Take 50-question TOPIK II reading and listening tests in timed or practice mode,\nthen review detailed response analysis and explanations.",
     },
+    filmTitle: "Meet TOPIQ",
     pricing: { title: "Start for free.", trial: "7-day free trial", checkPrice: "Explore the benefits" },
     guide: {
       title: "What is the TOPIK test?", organizations: "TOPIK organizers", ministry: "Ministry of Education, Republic of Korea", institute: "National Institute for International Education",
@@ -79,6 +82,7 @@ export const homeContent: Record<Language, HomeContent> = {
       title: "Ketahui kemampuan TOPIK II Anda.",
       description: "Kerjakan 50 soal membaca dan menyimak TOPIK II dalam mode simulasi atau latihan,\nlalu tinjau analisis jawaban dan pembahasannya.",
     },
+    filmTitle: "Kenali TOPIQ",
     pricing: { title: "Mulai gratis.", trial: "Uji coba gratis 7 hari", checkPrice: "Lihat manfaatnya" },
     guide: {
       title: "Apa itu ujian TOPIK?", organizations: "Penyelenggara TOPIK", ministry: "Kementerian Pendidikan Republik Korea", institute: "National Institute for International Education",

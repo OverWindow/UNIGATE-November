@@ -43,6 +43,8 @@
 .orbitalTwo { width: 70%; height: 85%; transform: rotate(45deg) rotateY(60deg); border-color: #fcfff688; }
 .orbitDot { position: absolute; top: 29%; left: 15%; width: 9px; height: 9px; border-radius: 50%; background: #eaffff; box-shadow: 0 0 25px #fff; animation: characterFloat 6s ease-in-out infinite; }
 .characterShadow { position: absolute; bottom: 18px; width: 50%; height: 25px; border-radius: 50%; background: #58517e26; filter: blur(16px); animation: characterShadow 7s ease-in-out infinite; }
+.filmSection { padding-block: clamp(48px, 7vw, 88px); border-block: 1px solid #e1e7f0; background: #fff; text-align: center; }
+.film { display: block; width: 100%; max-width: 800px; margin: clamp(20px, 4vw, 32px) auto 0; aspect-ratio: 16 / 9; border: 1px solid #d9e1ee; border-radius: clamp(12px, 2vw, 20px); background: #edf2fc; box-shadow: 0 12px 32px #244e9e14; }
 .flow { background: radial-gradient(circle at 12% 20%, #2d5ec50e, transparent 544px), radial-gradient(circle at 88% 68%, #2d5ec50f, transparent 608px), radial-gradient(circle at 55% 92%, #ea66410d, transparent 512px), linear-gradient(#f3f4f6 0%, #f7f8fb 28%, #fff 55%, #f5f7fb 78%, #fff 100%); }
 .cardsArea { position: relative; isolation: isolate; padding-block: 56px; }
 .cardsArea > .container { position: relative; z-index: 1; }

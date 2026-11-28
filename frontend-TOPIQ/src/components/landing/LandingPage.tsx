@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Check, ExternalLink, Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/app/providers";
+import { trackEvent } from "@/lib/analytics";
 import { homeContent } from "@/lib/home-content";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
@@ -14,11 +15,27 @@ import LandingCharacter from "./LandingCharacter";
 import instituteLogo from "../../../public/brand/niied-logo.png";
 import styles from "./LandingPage.module.css";
 
+const productFilm = "/topiq-product-film.mp4";
+
 export default function LandingPage() {
   const { language } = useApp();
   const t = homeContent[language];
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const filmEvents = useRef(new Set<"video_start" | "video_complete">());
+
+  function trackFilmEvent(event: "video_start" | "video_complete", video: HTMLVideoElement) {
+    if (filmEvents.current.has(event)) return;
+    filmEvents.current.add(event);
+    trackEvent(event, {
+      video_title: "TOPIQ Product Film",
+      video_url: productFilm,
+      video_provider: "self-hosted",
+      video_duration: Math.round(video.duration),
+      video_current_time: Math.round(video.currentTime),
+      video_percent: event === "video_complete" ? 100 : 0,
+    });
+  }
 
   useEffect(() => {
     const main = mainRef.current;
@@ -48,6 +65,23 @@ export default function LandingPage() {
               <Link className={`button ${styles.heroAction}`} href={localizedPath("/pbt", language)}>{t.hero.action}</Link>
             </div>
             <LandingCharacter />
+          </div>
+        </section>
+
+        <section className={styles.filmSection} aria-labelledby="product-film-title">
+          <div className={styles.container}>
+            <h2 id="product-film-title" className={styles.heading}>{t.filmTitle}</h2>
+            <video
+              className={styles.film}
+              aria-labelledby="product-film-title"
+              src={productFilm}
+              poster="/topiq-product-film-poster.jpg"
+              controls
+              playsInline
+              preload="none"
+              onPlaying={event => trackFilmEvent("video_start", event.currentTarget)}
+              onEnded={event => trackFilmEvent("video_complete", event.currentTarget)}
+            />
           </div>
         </section>
 
