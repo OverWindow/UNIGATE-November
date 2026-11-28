@@ -9,7 +9,6 @@ import type { Language } from "@/lib/landing-content";
 import { localizedPath } from "@/lib/locale-path";
 import { plansContent, publicPlans } from "@/lib/plans-content";
 import { getPlans } from "@/lib/writing/writing-api";
-import InteractiveDots from "./InteractiveDots";
 import styles from "./LandingPage.module.css";
 
 export default function HomeCards({ language }: { language: Language }) {
@@ -35,7 +34,6 @@ export default function HomeCards({ language }: { language: Language }) {
   const plan = plansContent[language];
   const price = new Intl.NumberFormat(language, { style: "currency", currency: "KRW" });
   return <div className={styles.cardsArea} data-reveal>
-    <InteractiveDots />
     <div className={styles.container}>
       <section className={styles.pricing} aria-labelledby="home-plans-title">
         <h2 id="home-plans-title" className={styles.heading}>{pricing.title}</h2>

@@ -11,6 +11,7 @@ import { homeContent } from "@/lib/home-content";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 import HomeCards from "./HomeCards";
+import InteractiveDots from "./InteractiveDots";
 import LandingCharacter from "./LandingCharacter";
 import instituteLogo from "../../../public/brand/niied-logo.png";
 import styles from "./LandingPage.module.css";
@@ -68,25 +69,25 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className={styles.filmSection} aria-labelledby="product-film-title">
-          <div className={styles.container}>
-            <h2 id="product-film-title" className={styles.heading}>{t.filmTitle}</h2>
-            <video
-              className={styles.film}
-              aria-labelledby="product-film-title"
-              src={productFilm}
-              poster="/topiq-product-film-poster.jpg"
-              controls
-              playsInline
-              preload="none"
-              onPlaying={event => trackFilmEvent("video_start", event.currentTarget)}
-              onEnded={event => trackFilmEvent("video_complete", event.currentTarget)}
-            />
-          </div>
-        </section>
-
         <div className={styles.flow}>
-          <HomeCards language={language} />
+          <div className={styles.filmAndPlans}>
+            <InteractiveDots />
+            <section className={`${styles.container} ${styles.filmSection}`} aria-labelledby="product-film-title">
+              <h2 id="product-film-title" className={styles.heading}>{t.filmTitle}</h2>
+              <video
+                className={styles.film}
+                aria-labelledby="product-film-title"
+                src={productFilm}
+                poster="/topiq-product-film-poster.jpg"
+                controls
+                playsInline
+                preload="none"
+                onPlaying={event => trackFilmEvent("video_start", event.currentTarget)}
+                onEnded={event => trackFilmEvent("video_complete", event.currentTarget)}
+              />
+            </section>
+            <HomeCards language={language} />
+          </div>
 
           <section id="topik-guide" className={`${styles.container} ${styles.section}`} aria-labelledby="guide-title" data-reveal>
             <div className={styles.guideGrid}>
