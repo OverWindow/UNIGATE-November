@@ -16,7 +16,7 @@ export const homeContent: Record<Language, HomeContent> = {
       title: "TOPIK II 실력을\n확인해보세요.",
       description: "TOPIK II 읽기와 듣기 50문항을 실전 또는 연습 모드로 풀고,\n정확한 응답 분석과 오답 해설을 확인할 수 있습니다.",
     },
-    filmTitle: "TOPIQ 소개 영상",
+    filmTitle: "TOPIQ를 소개합니다.",
     pricing: { title: "일단 무료로 시작하세요.", trial: "7일 무료 체험", checkPrice: "지금 혜택 확인하기" },
     guide: {
       title: "TOPIK 시험이란 무엇인가요?", organizations: "TOPIK 주관 기관", ministry: "대한민국 교육부", institute: "국립국제교육원",

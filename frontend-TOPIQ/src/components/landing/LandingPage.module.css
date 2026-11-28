@@ -47,8 +47,35 @@
 .filmAndPlans { position: relative; isolation: isolate; }
 .filmSection, .cardsArea { position: relative; z-index: 1; }
 .filmSection { padding-top: 56px; }
-.film { display: block; width: 100%; margin-top: 24px; aspect-ratio: 16 / 9; border-radius: 12px; background: #edf2fc; }
-.cardsArea { padding-block: 44px 56px; }
+.filmPlayer { position: relative; width: min(92%, 720px); margin: 24px auto 0; overflow: hidden; border-radius: 14px; background: #edf2fc; }
+.film { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.filmPlayer:fullscreen { display: grid; place-items: center; width: 100%; height: 100%; margin: 0; border-radius: 0; background: #000; }
+.filmPlayer:fullscreen .film { height: 100%; object-fit: contain; }
+.filmControls { position: absolute; inset: auto 10px 10px; display: flex; align-items: center; gap: 6px; padding: 3px 5px; border-radius: 12px; background: rgb(13 27 52 / 88%); color: #fff; }
+.filmControls button { display: grid; flex: none; width: 44px; height: 44px; place-content: center; border-radius: 8px; }
+.filmControls button:hover { background: #ffffff22; }
+.filmControls :is(button, input):focus-visible { outline: 2px solid #b9d3ff; outline-offset: -2px; }
+.filmControls input {
+  --film-track: linear-gradient(to right, #a9c8ff var(--film-progress), #ffffff36 var(--film-progress));
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.filmControls input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: var(--film-track); }
+.filmControls input::-moz-range-track { height: 4px; border-radius: 4px; background: var(--film-track); }
+.filmControls input::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4px; appearance: none; border-radius: 50%; background: #d4e3ff; }
+.filmControls input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #d4e3ff; }
+.filmTime { padding-inline: 3px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.filmControls[data-started="false"] { inset: 56% auto auto 50%; transform: translate(-50%, -50%); padding: 0; border-radius: 50%; background: transparent; }
+.filmControls[data-started="false"] button { width: clamp(56px, 9vw, 68px); height: auto; aspect-ratio: 1; border: 2px solid #fff; border-radius: 50%; background: #2d5ec5; box-shadow: 0 6px 22px #1b3b7d40; }
+.filmControls[data-started="false"] button:hover { background: #244e9e; }
+.filmControls[data-started="false"] svg { width: 25px; height: 25px; margin-inline-start: 3px; }
+.filmError { position: absolute; right: 10px; bottom: 66px; left: 10px; width: fit-content; margin: 0 auto; padding: 5px 12px; border-radius: 8px; background: #15243c; color: #fff; font-size: 13px; text-align: center; }
+.filmControls[data-started="false"] + .filmError { bottom: 10px; }
+.cardsArea { padding-block: 64px 56px; }
 .interactiveDots { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; pointer-events: none; mask-image: linear-gradient(transparent, #000 14% 86%, transparent); }
 .planCard { border: 1px solid #d9e1ee; border-radius: 16px; background: #fff; color: #172944; transition: border-color .18s, background-color .18s; }
 .planCard:hover { border-color: #91aad9; background: #f7faff; }
@@ -106,13 +133,17 @@
   .characterFloat { width: min(90%, 306px); }
 }
 
+@media (width < 380px) {
+  .filmTime { display: none; }
+}
+
 @media (min-width: 640px) {
   .container { padding-inline: 32px; }
   .section { padding-block: 96px; }
   .heading { font-size: 36px; line-height: 40px; }
   .heroGrid { padding-block: 80px; }
   .filmSection { padding-top: 80px; }
-  .cardsArea { padding-block: 56px 80px; }
+  .cardsArea { padding-block: 80px; }
   .heroCopy h1 { font-size: 48px; line-height: 1.18; }
   .heroCopy .description { font-size: 18px; }
   .organizationDivider { display: block; }

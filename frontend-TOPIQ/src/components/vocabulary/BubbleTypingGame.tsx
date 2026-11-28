@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Keyboard, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -8,6 +9,7 @@ import { useApp } from "@/app/providers";
 import { trackEvent } from "@/lib/analytics";
 import { localizedPath } from "@/lib/locale-path";
 import { bubbleRowIndex, bubbleRows as rows, commitBubbleDraft, matchBubbleWords, rowSize } from "@/lib/vocabulary/bubble-typing";
+import bubbleTypingLogo from "../../../public/brand/bubble-typing.png";
 import { createBubbleAudio } from "./bubble-typing-audio";
 import styles from "./BubbleTypingGame.module.css";
 
@@ -16,23 +18,23 @@ const level = { level_name: "bubble_typing" };
 
 const copy = {
   ko: {
-    back: "단어장", title: "뽁뽁이 타자", intro: "왼쪽부터 단어를 쳐 보세요. 네 단어를 다 치면 한 줄이 쫘르륵!",
+    back: "단어장", title: "뽁뽁이 타자",
     time: "남은 시간", lines: "완성한 줄", input: "단어 입력", placeholder: "여기에 첫 단어를 입력하세요",
-    hint: "첫 글자를 치면 30초가 시작돼요.", playing: "띄어 써도, 이어 써도 좋아요.",
+    hint: "왼쪽부터 단어를 쳐 보세요. 네 단어를 다 치면 한 줄이 쫘르륵!", playing: "띄어 써도, 이어 써도 좋아요.",
     mistake: "강조된 단어를 확인하고 고쳐 보세요.", sound: "효과음", done: "시간 끝!", again: "다시 하기",
     result: (words: number) => `왁뿌볼 ${words}알을 터뜨렸어요.`,
   },
   en: {
-    back: "Vocabulary", title: "Bubble Pop Typing", intro: "Type the words from left to right. Finish all four for a ripple of pops!",
+    back: "Vocabulary", title: "Bubble Pop Typing",
     time: "Time left", lines: "Rows cleared", input: "Type in Korean", placeholder: "Type the first word here",
-    hint: "Your first keystroke starts the 30-second round.", playing: "Spaces between words are optional.",
+    hint: "Type the words from left to right. Finish all four for a ripple of pops!", playing: "Spaces between words are optional.",
     mistake: "Check the highlighted word and correct your typing.", sound: "Sound", done: "Time’s up!", again: "Play again",
     result: (words: number) => `You popped ${words} ${words === 1 ? "bubble" : "bubbles"}.`,
   },
   id: {
-    back: "Kosakata", title: "Ketik Gelembung", intro: "Ketik kata dari kiri ke kanan. Selesaikan empat kata agar gelembung meletus beruntun!",
+    back: "Kosakata", title: "Ketik Gelembung",
     time: "Sisa waktu", lines: "Baris selesai", input: "Ketik dalam bahasa Korea", placeholder: "Ketik kata pertama di sini",
-    hint: "Waktu 30 detik dimulai saat kamu mulai mengetik.", playing: "Spasi antarkata boleh digunakan.",
+    hint: "Ketik kata dari kiri ke kanan. Selesaikan empat kata agar gelembung meletus beruntun!", playing: "Spasi antarkata boleh digunakan.",
     mistake: "Periksa kata yang disorot dan perbaiki ketikanmu.", sound: "Suara", done: "Waktu habis!", again: "Main lagi",
     result: (words: number) => `Kamu memecahkan ${words} gelembung.`,
   },
@@ -203,7 +205,7 @@ export default function BubbleTypingGame() {
     </div>
     <section className={styles.cabinet} aria-labelledby="bubble-title">
       <header className={styles.header}>
-        <div className={styles.intro}><h1 id="bubble-title">{t.title}</h1><p>{t.intro}</p></div>
+        <h1 id="bubble-title" className={styles.title}><Image src={bubbleTypingLogo} alt={t.title} sizes="(max-width: 520px) 180px, 280px" /></h1>
         <div className={styles.stats}>
           <div className={styles.stat}><span>{t.time}</span><strong role="timer">0:{String(remaining).padStart(2, "0")}</strong></div>
           <div className={styles.stat}><span>{t.lines}</span><strong>{cleared}</strong></div>
