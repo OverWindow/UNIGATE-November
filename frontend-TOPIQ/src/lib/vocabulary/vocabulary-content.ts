@@ -3,6 +3,7 @@ import type { Language } from "../landing-content";
 const ko = {
   plusRequired: "Free는 급수별 첫 3세트까지 이용할 수 있습니다. 이후 세트는 Plus에서 이용하세요.", viewPlus: "Plus 요금제 보기",
   title: "TOPIK 단어장", intro: "급수에 맞는 단어를 약 20개씩, 뜻과 예문으로 살펴보세요.",
+  bubbleTyping: "뽁뽁이 타자",
   words: "개 단어", levelLabel: "급수 선택",
   browse: "단어 보기", loading: "단어장을 불러오는 중입니다.", empty: "이 급수의 단어장을 준비하고 있습니다.",
   error: "단어장을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", notFound: "요청한 세트 또는 페이지를 찾을 수 없습니다.",
@@ -39,6 +40,7 @@ export const vocabularyContent: Record<Language, VocabularyCopy> = {
   en: {
     plusRequired: "Free includes the first 3 sets per level. Get Plus to access more sets.", viewPlus: "View Plus plans",
     title: "Your Korean starts with a word.", intro: "Explore words for your level in sets of about 20, with meanings and examples.",
+    bubbleTyping: "Bubble Pop Typing",
     words: "words", levelLabel: "Choose a level",
     browse: "View words", loading: "Loading vocabulary…", empty: "Vocabulary sets for this level are coming soon.",
     error: "We couldn't load the vocabulary. Please try again shortly.", notFound: "This set or page could not be found.",
@@ -71,6 +73,7 @@ export const vocabularyContent: Record<Language, VocabularyCopy> = {
   id: {
     plusRequired: "Free mencakup 3 set pertama per tingkat. Gunakan Plus untuk mengakses set berikutnya.", viewPlus: "Lihat paket Plus",
     title: "Bahasa Korea dimulai dari satu kata.", intro: "Pelajari kata sesuai level dalam set berisi sekitar 20 kata, dengan arti dan contoh.",
+    bubbleTyping: "Ketik Gelembung",
     words: "kata", levelLabel: "Pilih level",
     browse: "Lihat kata", loading: "Memuat kosakata…", empty: "Set kosakata untuk level ini sedang disiapkan.",
     error: "Kosakata tidak dapat dimuat. Silakan coba lagi sebentar lagi.", notFound: "Set atau halaman ini tidak ditemukan.",

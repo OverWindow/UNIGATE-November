@@ -23,6 +23,11 @@ export const seoCopy = {
     en: { title: "TOPIK Vocabulary Sets | TOPIQ", description: "Study TOPIK level 3 to 6 words with meanings and examples, then review them with vocabulary quizzes." },
     id: { title: "Daftar Kosakata TOPIK | TOPIQ", description: "Pelajari kosakata TOPIK tingkat 3 hingga 6 dengan arti dan contoh, lalu ulangi dengan kuis." },
   },
+  bubbleTyping: {
+    ko: { title: "뽁뽁이 타자 | TOPIQ", description: "30초 동안 한글 단어를 차례로 입력해 말랑한 왁뿌볼을 터뜨려 보세요." },
+    en: { title: "Bubble Pop Typing | TOPIQ", description: "Type Korean words in order to pop rows of squishy wax balls in 30 seconds." },
+    id: { title: "Ketik Gelembung | TOPIQ", description: "Ketik kata-kata Korea secara berurutan untuk memecahkan deretan bola kenyal dalam 30 detik." },
+  },
   vocabularySet: {
     ko: { title: "TOPIK 단어와 예문 | TOPIQ", description: "TOPIK 단어의 뜻과 예문을 학습하세요." },
     en: { title: "TOPIK Words and Examples | TOPIQ", description: "Study TOPIK vocabulary with meanings and example sentences." },

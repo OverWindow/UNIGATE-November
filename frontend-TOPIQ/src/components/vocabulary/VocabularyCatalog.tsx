@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { ArrowRight, ExternalLink } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/app/providers";
@@ -51,8 +51,13 @@ function CatalogPage({ level, page }: { level: number; page: number }) {
   const currentError = error?.level === level && error.page === page ? error.cause : null;
   const summary = currentData?.levels.find(item => item.level === level);
   return <>
-    <section className="catalog-hero"><div className="page-container">
-      <h1 className="catalog-title">{t.title}</h1><p className="catalog-description">{t.intro}</p>
+    <section className="catalog-hero"><div className="page-container vocabulary-hero-content">
+      <div><h1 className="catalog-title">{t.title}</h1><p className="catalog-description">{t.intro}</p></div>
+      <Link className="vocabulary-game-link" href={localizedPath("/vocabulary/bubble-typing", language)}>
+        <span className="vocabulary-game-bubble" aria-hidden="true" />
+        {t.bubbleTyping}
+        <ArrowRight size={16} aria-hidden="true" />
+      </Link>
     </div></section>
     <div className="page-container vocabulary-catalog">
       <nav className="vocabulary-levels section-switch" aria-label={t.levelLabel}>

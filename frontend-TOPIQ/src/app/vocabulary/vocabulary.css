@@ -2,6 +2,17 @@
 .vocabulary-main:has(.vocabulary-study) { min-height: calc(100dvh - var(--header-height)); padding-bottom: 0; }
 .vocabulary-main:has(.vocabulary-study, .vocabulary-quiz) + .site-footer { display: none; }
 .vocabulary-catalog { padding-top: 32px; }
+.vocabulary-hero-content { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px 32px; }
+.vocabulary-game-link { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 16px 6px 8px; border: 1px solid #dcd4ee; border-radius: 24px; color: #513679; background: #faf6ff; font-size: 15px; font-weight: 650; text-decoration: none; }
+.vocabulary-game-link:hover { border-color: #ba9fd6; background: #f2eafa; }
+.vocabulary-game-link:focus-visible { outline: 3px solid #7554a6; outline-offset: 3px; }
+.vocabulary-game-bubble {
+  width: 28px; height: 27px; flex: none; border-radius: 48% 52% 46% 46%;
+  background: radial-gradient(ellipse at 31% 24%, #fff 5%, transparent 15%),
+    radial-gradient(circle at 40% 59%, #624274 4%, transparent 6%),
+    radial-gradient(circle at 65% 59%, #624274 4%, transparent 6%),
+    radial-gradient(circle at 36% 30%, #ffebf3, #f7bede 62%, #d997cd);
+}
 .vocabulary-levels { display: grid; grid-template-columns: repeat(4, minmax(100px, 1fr)); gap: 8px; padding: 6px; width: fit-content; border: 1px solid #e0e6f0; border-radius: 14px; background: #fff; }
 .vocabulary-levels a { display: grid; place-items: center; text-align: center; }
 .vocabulary-catalog-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 32px 0 20px; }
