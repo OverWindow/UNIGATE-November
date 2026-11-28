@@ -47,11 +47,12 @@
 .filmAndPlans { position: relative; isolation: isolate; }
 .filmSection, .cardsArea { position: relative; z-index: 1; }
 .filmSection { padding-top: 56px; }
+.filmSection > .heading { text-align: center; }
 .filmPlayer { position: relative; width: min(92%, 720px); margin: 24px auto 0; overflow: hidden; border-radius: 14px; background: #edf2fc; }
 .film { display: block; width: 100%; aspect-ratio: 16 / 9; }
 .filmPlayer:fullscreen { display: grid; place-items: center; width: 100%; height: 100%; margin: 0; border-radius: 0; background: #000; }
 .filmPlayer:fullscreen .film { height: 100%; object-fit: contain; }
-.filmControls { position: absolute; inset: auto 10px 10px; display: flex; align-items: center; gap: 6px; padding: 3px 5px; border-radius: 12px; background: rgb(13 27 52 / 88%); color: #fff; }
+.filmControls { position: absolute; inset: auto 10px 10px; display: flex; align-items: center; gap: 6px; padding: 3px 5px; border-radius: 12px; background: rgb(13 27 52 / 68%); color: #fff; }
 .filmControls button { display: grid; flex: none; width: 44px; height: 44px; place-content: center; border-radius: 8px; }
 .filmControls button:hover { background: #ffffff22; }
 .filmControls :is(button, input):focus-visible { outline: 2px solid #b9d3ff; outline-offset: -2px; }
