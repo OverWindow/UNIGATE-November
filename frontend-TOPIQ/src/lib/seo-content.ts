@@ -28,6 +28,11 @@ export const seoCopy = {
     en: { title: "Bubble Pop Typing | TOPIQ", description: "Type Korean words in order to pop rows of squishy wax balls in 30 seconds." },
     id: { title: "Ketik Gelembung | TOPIQ", description: "Ketik kata-kata Korea secara berurutan untuk memecahkan deretan bola kenyal dalam 30 detik." },
   },
+  typingRhythm: {
+    ko: { title: "한글 타자 리듬게임 | TOPIQ", description: "Pixel Party에 맞춰 떨어지는 한글 자음과 모음을 연주해 보세요." },
+    en: { title: "Korean Typing Rhythm Game | TOPIQ", description: "Play falling Korean consonants and vowels to the beat of Pixel Party." },
+    id: { title: "Game Ritme Mengetik Hangeul | TOPIQ", description: "Tekan huruf konsonan dan vokal Hangeul yang jatuh mengikuti irama Pixel Party." },
+  },
   vocabularySet: {
     ko: { title: "TOPIK 단어와 예문 | TOPIQ", description: "TOPIK 단어의 뜻과 예문을 학습하세요." },
     en: { title: "TOPIK Words and Examples | TOPIQ", description: "Study TOPIK vocabulary with meanings and example sentences." },

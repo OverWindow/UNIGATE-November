@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUp, ExternalLink } from "lucide-react";
+import { ArrowUp, ExternalLink, Music } from "lucide-react";
 import { useApp } from "@/app/providers";
+import { trackEvent } from "@/lib/analytics";
 import { authContent } from "@/lib/auth/auth-content";
 import { billingEmail } from "@/lib/credits-content";
 import { landingContent } from "@/lib/landing-content";
@@ -28,7 +29,14 @@ export default function SiteFooter() {
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 UNIGATE. All rights reserved.</span>
+          <div className="footer-copyright">
+            <span>© 2026 UNIGATE. All rights reserved.</span>
+            <Link className="footer-music-link" href={localizedPath("/vocabulary/typing-rhythm", language)}
+              aria-label={t.footer.typingRhythm} title={t.footer.typingRhythm} prefetch={false}
+              onClick={() => trackEvent("select_content", { content_type: "vocabulary_game", content_id: "typing_rhythm" })}>
+              <Music size={13} strokeWidth={1.7} aria-hidden="true" />
+            </Link>
+          </div>
           <ul className="footer-document-links">
             <li><Link href={localizedPath("/privacy", language)}>{privacy}</Link></li>
             <li><Link href={localizedPath("/terms", language)}>{terms}</Link></li>
