@@ -51,15 +51,15 @@ export default function LandingPage() {
             </div>
             <LandingCharacter />
           </div>
+          <section className={`${styles.container} ${styles.filmSection}`} aria-labelledby="product-film-title">
+            <h2 id="product-film-title" className={styles.heading}>{t.filmTitle}</h2>
+            <ProductFilm language={language} />
+          </section>
         </section>
 
         <div className={styles.flow}>
-          <div className={styles.filmAndPlans}>
+          <div className={styles.plans}>
             <InteractiveDots />
-            <section className={`${styles.container} ${styles.filmSection}`} aria-labelledby="product-film-title">
-              <h2 id="product-film-title" className={styles.heading}>{t.filmTitle}</h2>
-              <ProductFilm language={language} />
-            </section>
             <HomeCards language={language} />
           </div>
 

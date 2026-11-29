@@ -1,4 +1,5 @@
 export const GA_MEASUREMENT_ID = "G-MNFFKP03XD";
+export const GA_READY_EVENT = "topiq:analytics-ready";
 
 type EventParams = Record<string, string | number | Record<string, string | number>[]>;
 type AnalyticsWindow = Window & {

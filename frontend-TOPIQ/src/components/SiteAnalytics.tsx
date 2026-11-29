@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-import { GA_MEASUREMENT_ID } from "@/lib/analytics";
+import { GA_MEASUREMENT_ID, GA_READY_EVENT } from "@/lib/analytics";
 import { isPasswordConfirmPath } from "@/lib/locale-path";
 
 export default function SiteAnalytics() {
@@ -15,6 +15,7 @@ export default function SiteAnalytics() {
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
         gtag('js', new Date());
+        window.dispatchEvent(new Event('${GA_READY_EVENT}'));
       `}
     </Script>
   </>;

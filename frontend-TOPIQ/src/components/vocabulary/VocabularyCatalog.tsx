@@ -8,18 +8,21 @@ import { useApp } from "@/app/providers";
 import { catalogSelection, VocabularyError, vocabularyRequest, type VocabularyCatalogData, type VocabularyLevel } from "@/lib/vocabulary/vocabulary-api";
 import { vocabularyContent, vocabularyLevelLabel } from "@/lib/vocabulary/vocabulary-content";
 import { localizedPath } from "@/lib/locale-path";
+import { trackEvent } from "@/lib/analytics";
+import { useBubbleTypingAvailability } from "./useBubbleTypingAvailability";
 
 export function VocabularyLoading() {
   const { language } = useApp();
   return <div className="page-container catalog-status" role="status">{vocabularyContent[language].loading}</div>;
 }
 
-export default function VocabularyCatalog() {
+export default function VocabularyCatalog({ bubbleTypingAvailable }: { bubbleTypingAvailable: boolean | null }) {
   const selection = catalogSelection(useSearchParams());
-  return <CatalogPage {...selection} />;
+  const showBubbleTyping = useBubbleTypingAvailability(bubbleTypingAvailable);
+  return <CatalogPage {...selection} showBubbleTyping={showBubbleTyping === true} />;
 }
 
-function CatalogPage({ level, page }: { level: number; page: number }) {
+function CatalogPage({ level, page, showBubbleTyping }: { level: number; page: number; showBubbleTyping: boolean }) {
   const { language, user } = useApp();
   const t = vocabularyContent[language];
   const [data, setData] = useState<{ levels: VocabularyLevel[]; catalog: VocabularyCatalogData } | null>(null);
@@ -53,11 +56,12 @@ function CatalogPage({ level, page }: { level: number; page: number }) {
   return <>
     <section className="catalog-hero"><div className="page-container vocabulary-hero-content">
       <div><h1 className="catalog-title">{t.title}</h1><p className="catalog-description">{t.intro}</p></div>
-      <Link className="vocabulary-game-link" href={localizedPath("/vocabulary/bubble-typing", language)}>
+      {showBubbleTyping && <Link className="vocabulary-game-link" href={localizedPath("/vocabulary/bubble-typing", language)}
+        onClick={() => trackEvent("select_content", { content_type: "vocabulary_game", content_id: "bubble_typing" })}>
         <span className="vocabulary-game-bubble" aria-hidden="true" />
         {t.bubbleTyping}
         <ArrowRight size={16} aria-hidden="true" />
-      </Link>
+      </Link>}
     </div></section>
     <div className="page-container vocabulary-catalog">
       <nav className="vocabulary-levels section-switch" aria-label={t.levelLabel}>

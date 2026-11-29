@@ -28,7 +28,7 @@
 .hero::before, .hero::after { content: ""; position: absolute; z-index: 0; border-radius: 999px; pointer-events: none; }
 .hero::before { top: -240px; right: -112px; width: 576px; height: 576px; background: radial-gradient(circle, #2d5ec529 0%, #2d5ec50b 48%, transparent 72%); animation: driftA 20s ease-in-out infinite alternate; }
 .hero::after { bottom: -288px; left: 24%; width: 544px; height: 544px; background: radial-gradient(circle at 68% 32%, #ea66411a 0%, #ea664106 46%, transparent 68%), radial-gradient(circle, #5880d61c 0%, #5880d606 52%, transparent 72%); animation: driftB 25s ease-in-out infinite alternate; }
-.heroGrid { position: relative; z-index: 1; display: grid; align-items: center; gap: 20px; min-height: 520px; padding-block: 40px; }
+.heroGrid { position: relative; z-index: 1; display: grid; align-items: center; gap: 20px; min-height: 520px; padding-block: 40px 20px; }
 .heroCopy { text-align: center; }
 .heroCopy h1 { max-width: 768px; margin: 0 auto; font-size: 34px; font-weight: 600; line-height: 1.22; letter-spacing: -.045em; white-space: pre-line; text-wrap: balance; }
 .heroCopy .description { max-width: 576px; margin: 20px auto 0; }
@@ -44,9 +44,9 @@
 .orbitDot { position: absolute; top: 29%; left: 15%; width: 9px; height: 9px; border-radius: 50%; background: #eaffff; box-shadow: 0 0 25px #fff; animation: characterFloat 6s ease-in-out infinite; }
 .characterShadow { position: absolute; bottom: 18px; width: 50%; height: 25px; border-radius: 50%; background: #58517e26; filter: blur(16px); animation: characterShadow 7s ease-in-out infinite; }
 .flow { background: radial-gradient(circle at 12% 20%, #2d5ec50e, transparent 544px), radial-gradient(circle at 88% 68%, #2d5ec50f, transparent 608px), radial-gradient(circle at 55% 92%, #ea66410d, transparent 512px), linear-gradient(#f3f4f6 0%, #f7f8fb 28%, #fff 55%, #f5f7fb 78%, #fff 100%); }
-.filmAndPlans { position: relative; isolation: isolate; }
+.plans { position: relative; isolation: isolate; }
 .filmSection, .cardsArea { position: relative; z-index: 1; }
-.filmSection { padding-top: 56px; }
+.filmSection { padding-bottom: 48px; }
 .filmSection > .heading { text-align: center; }
 .filmPlayer { position: relative; width: min(92%, 720px); margin: 24px auto 0; overflow: hidden; border-radius: 14px; background: #edf2fc; }
 .film { display: block; width: 100%; aspect-ratio: 16 / 9; }
@@ -142,8 +142,8 @@
   .container { padding-inline: 32px; }
   .section { padding-block: 96px; }
   .heading { font-size: 36px; line-height: 40px; }
-  .heroGrid { padding-block: 80px; }
-  .filmSection { padding-top: 80px; }
+  .heroGrid { padding-block: 80px 40px; }
+  .filmSection { padding-bottom: 64px; }
   .cardsArea { padding-block: 80px; }
   .heroCopy h1 { font-size: 48px; line-height: 1.18; }
   .heroCopy .description { font-size: 18px; }
