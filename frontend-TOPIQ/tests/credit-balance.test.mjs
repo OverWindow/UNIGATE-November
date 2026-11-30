@@ -63,6 +63,13 @@ const { default: SettingsPage } = load("app/settings/page.tsx");
 const { default: CreditsAccount } = load("components/credits/CreditsAccount.tsx");
 const { default: PlansAccount } = load("components/credits/PlansAccount.tsx");
 const { default: WritingCreditBadge } = load("components/writing/WritingCreditBadge.tsx");
+imports["./ManuscriptEditor"] = load("components/writing/ManuscriptEditor.tsx");
+imports["./WritingResultModal"] = { default: () => null };
+imports["./WritingAnswer"] = load("components/writing/WritingAnswer.tsx");
+const { default: WritingAnswer } = imports["./WritingAnswer"];
+imports["./WritingQuestionContent"] = { default: () => null };
+imports["./WritingQuestionPreview"] = { default: () => null };
+const { default: WritingStudy } = load("components/writing/WritingStudy.tsx");
 
 function mount(...components) {
   const html = renderToStaticMarkup(React.createElement(React.Fragment, null,
@@ -151,8 +158,11 @@ test("returning from card setup or Plus Checkout checks the order silently", asy
 });
 
 function savedCheckout(t, attemptId) {
-  const key = "topiq-credit-purchase:1";
-  const storage = new Map([[key, JSON.stringify({ attemptId, price })]]);
+  return mockSessionStorage(t, "topiq-credit-purchase:1", JSON.stringify({ attemptId, price }));
+}
+
+function mockSessionStorage(t, key, value) {
+  const storage = new Map([[key, value]]);
   const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
     getItem: key => storage.get(key) ?? null,
@@ -870,6 +880,97 @@ test("the visible writing badge refreshes on mount and focus, and aborts on leav
     window.dispatchEvent(new Event("focus"));
     assert.equal(signals.length, 2);
   }
+});
+
+test("opening a writing set loads its configuration and questions once across answer form mounts", async () => {
+  const id = "08c95956-07e6-458d-a2b4-442551a438f7";
+  const config = { enabled: true, priceVersion: "current", timeoutSeconds: 45 };
+  const usage = { used: 1, remaining: 19, pending: 0, limit: 20 };
+  const slots = [51, 52, 53, 54];
+  const detail = { questions: slots.map(number => ({ number })), evaluationUsage: Object.fromEntries(slots.map(slot => [slot, usage])) };
+  globalThis.fetch = async (url, options) => {
+    requests.push([options.method, url]);
+    return Response.json(url.endsWith("evaluation-config/") ? config : detail);
+  };
+  const study = mount(() => React.createElement(WritingStudy, { id }));
+  await setImmediate();
+  for (const slot of slots) {
+    const answer = mount(() => React.createElement(WritingAnswer, {
+      setId: id, setNumber: 1, slot, draft: { a: "답", text: "답" }, config, usage,
+      refreshUsage: signal => writingApi.writingRequest(`sets/${id}/`, signal),
+      refreshConfig: signal => writingApi.writingRequest("evaluation-config/", signal),
+    }));
+    assert.match(answer.html, /type="submit"/);
+    assert.doesNotMatch(answer.html, /type="submit"[^>]*disabled|아직 평가를 이용할 수 없습니다/);
+    await setImmediate();
+    answer.unmount();
+  }
+  assert.deepEqual(requests, [["GET", "/api/writing/evaluation-config/"], ["GET", `/api/writing/sets/${id}/`]]);
+  study.unmount();
+});
+
+test("writing submissions update usage from the server and recheck just the rejected policy", async t => {
+  let submit;
+  const runtime = require("react/jsx-runtime");
+  const jsxs = runtime.jsxs;
+  t.mock.method(runtime, "jsxs", (type, props, key) => {
+    if (type === "form") submit = props.onSubmit;
+    return jsxs(type, props, key);
+  });
+  const usage = { used: 1, remaining: 19, pending: 0, limit: 20 };
+  const newUsage = { ...usage, used: 2, remaining: 18 };
+  for (const error of [null, "evaluation_limit_reached", "price_changed"]) {
+    const calls = [], updates = [];
+    globalThis.fetch = async (url, options) => {
+      calls.push([options.method, url]);
+      if (url === "/api/csrf/") return Response.json({ csrfToken: "synthetic" });
+      const { id, typeSlot } = JSON.parse(options.body);
+      return error ? Response.json({ error }, { status: 409 }) : Response.json({ id, typeSlot, status: "succeeded", usage: newUsage });
+    };
+    const form = mount(() => React.createElement(WritingAnswer, {
+      setId: "example-set", setNumber: 1, slot: 51, draft: { a: "답" }, config: { enabled: true, priceVersion: "current", timeoutSeconds: 45 }, usage,
+      onSubmitted: (slot, counts) => updates.push([slot, counts]),
+      refreshUsage: async () => { updates.push("usage"); },
+      refreshConfig: async () => { updates.push("config"); },
+    }));
+    submit({ preventDefault() {} });
+    await setImmediate();
+    form.unmount();
+    assert.deepEqual(calls, [["GET", "/api/csrf/"], ["POST", "/api/writing/evaluations/"]]);
+    assert.deepEqual(updates, error === null ? [[51, newUsage]] : [error === "price_changed" ? "config" : "usage"]);
+  }
+});
+
+test("a failed writing result lookup refreshes usage and preserves its evaluation ID for recovery", async t => {
+  const id = "saved-evaluation";
+  const key = "topiq-writing:1:example-set:51";
+  const storage = mockSessionStorage(t, key, id);
+  const usage = { used: 2, remaining: 18, pending: 0, limit: 20 };
+  const calls = [], updates = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push([options.method, url]);
+    return calls.length === 1 ? Response.json({}, { status: 503 })
+      : Response.json({ id, typeSlot: 51, status: "succeeded", usage });
+  };
+  const render = () => React.createElement(WritingAnswer, {
+    setId: "example-set", setNumber: 1, slot: 51, draft: {}, config: { enabled: true }, usage,
+    onSubmitted: (slot, counts) => updates.push([slot, counts]),
+    refreshUsage: async signal => { assert.equal(signal.aborted, false); updates.push("usage"); },
+    refreshConfig: async () => { updates.push("config"); },
+  });
+  const first = mount(render);
+  await setImmediate();
+  first.unmount();
+  const lookup = ["GET", `/api/writing/evaluations/${id}/`];
+  assert.deepEqual(calls, [lookup]);
+  assert.deepEqual(updates, ["usage"]);
+  assert.equal(storage.get(key), id);
+  const reopened = mount(render);
+  await setImmediate();
+  reopened.unmount();
+  assert.deepEqual(calls, [lookup, lookup]);
+  assert.deepEqual(updates, ["usage", [51, usage]]);
+  assert.equal(storage.has(key), false);
 });
 
 test("hidden history badges and unauthenticated writing pages do not request a balance", () => {

@@ -1,24 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useApp } from "@/app/providers";
-import { submitWriting, writingRequest, WritingError, type Evaluation, type EvaluationConfig, type EvaluationUsage, type WritingDetail, type LearnerAnswer, type Submission } from "@/lib/writing/writing-api";
+import { submitWriting, writingRequest, WritingError, type Evaluation, type EvaluationConfig, type EvaluationUsage, type LearnerAnswer, type Submission } from "@/lib/writing/writing-api";
 import { answerLength, evaluationContent } from "@/lib/writing/writing-evaluation-content";
 import WritingResultModal from "./WritingResultModal";
 import ManuscriptEditor from "./ManuscriptEditor";
 
 const rejected = new Set(["set_locked", "evaluation_limit_reached", "price_changed", "evaluation_busy", "rate_limited", "invalid_submission", "evaluation_unavailable", "question_unavailable", "not_found", "authentication_required", "csrf_failed"]);
 
-export default function WritingAnswer({ setId, setNumber, slot, draft, initialUsage, onChange, onSubmitted }: {
+export default function WritingAnswer({ setId, setNumber, slot, draft, config, usage, refreshConfig, refreshUsage, onChange, onSubmitted }: {
   setId: string; setNumber: number; slot: number; draft: LearnerAnswer; onChange: (answer: LearnerAnswer) => void;
-  onSubmitted: (slot: number) => void;
-  initialUsage: EvaluationUsage;
+  config: EvaluationConfig; usage: EvaluationUsage;
+  refreshConfig: (signal: AbortSignal) => Promise<void>;
+  refreshUsage: (signal: AbortSignal) => Promise<void>;
+  onSubmitted: (slot: number, usage?: EvaluationUsage) => void;
 }) {
   const { language, user, refreshSession } = useApp();
   const t = evaluationContent[language];
-  const [config, setConfig] = useState<EvaluationConfig | null>(null);
-  const [usage, setUsage] = useState(initialUsage);
   const [entry, setEntry] = useState<Evaluation | null>(null);
   const [resultOpen, setResultOpen] = useState(false);
   const resultTrigger = useRef<HTMLButtonElement>(null);
@@ -32,77 +32,60 @@ export default function WritingAnswer({ setId, setNumber, slot, draft, initialUs
   const pending = useRef<Submission | null>(null);
   const trackedId = useRef<string | null>(null);
   const operation = useRef<AbortController | null>(null);
-  const storageKey = `topiq-writing:${user?.id}:${setId}:${slot}`;
+  const userId = user?.id;
+  const storageKey = `topiq-writing:${userId}:${setId}:${slot}`;
 
-  function remember(id: string | null) {
+  const remember = useCallback((id: string | null) => {
     trackedId.current = id;
     try { if (id) sessionStorage.setItem(storageKey, id); else sessionStorage.removeItem(storageKey); } catch { /* Storage may be unavailable. */ }
-  }
+  }, [storageKey]);
 
-  async function refresh(signal: AbortSignal) {
-    const [nextConfig, detail] = await Promise.all([
-      writingRequest<EvaluationConfig>("evaluation-config/", signal), writingRequest<WritingDetail>(`sets/${setId}/`, signal),
-    ]);
-    if (!signal.aborted) { setConfig(nextConfig); setUsage(detail.evaluationUsage[slot]); }
-  }
-
-  function accept(result: Evaluation) {
+  const accept = useCallback((result: Evaluation, signal: AbortSignal) => {
     setEntry(result); setUncertain(false); setError("");
-    if (result.usage) setUsage(result.usage);
-    onSubmitted(result.typeSlot);
+    onSubmitted(result.typeSlot, result.usage);
+    if (!result.usage) void refreshUsage(signal).catch(() => {});
     if (result.status !== "processing") { pending.current = null; remember(null); }
     if (result.status === "succeeded" && autoOpened.current !== result.id) {
       autoOpened.current = result.id;
       setResultOpen(true);
     }
-  }
+  }, [onSubmitted, refreshUsage, remember]);
 
-  async function check(signal: AbortSignal) {
+  const check = useCallback(async (signal: AbortSignal) => {
     const id = trackedId.current;
     if (!id) return;
     try {
       const result = await writingRequest<Evaluation>(`evaluations/${id}/`, signal);
-      if (!signal.aborted && trackedId.current === id) accept(result);
+      if (!signal.aborted && trackedId.current === id) accept(result, signal);
     } catch (cause) {
-      if (signal.aborted) return;
-      if (cause instanceof WritingError && cause.status === 401) void refreshSession();
+      if (signal.aborted || trackedId.current !== id) return;
       setUncertain(true);
+      if (cause instanceof WritingError && cause.status === 401) void refreshSession();
+      else await refreshUsage(signal).catch(() => {});
     }
-  }
+  }, [accept, refreshSession, refreshUsage]);
 
   useEffect(() => {
-    if (!user) return;
+    if (userId === undefined) return;
     const controller = new AbortController();
     operation.current = controller;
     try { trackedId.current = sessionStorage.getItem(storageKey); } catch { /* Storage may be unavailable. */ }
     if (trackedId.current) { setUncertain(true); void check(controller.signal); }
-    void refresh(controller.signal).catch(cause => {
-      if (!controller.signal.aborted) {
-        setError(cause instanceof WritingError ? cause.code : "default");
-        if (cause instanceof WritingError && cause.status === 401) void refreshSession();
-      }
-    });
-    const focusController = new AbortController();
-    const refreshOnFocus = () => { void refresh(focusController.signal).catch(() => {}); };
-    window.addEventListener("focus", refreshOnFocus);
-    return () => { controller.abort(); focusController.abort(); operation.current?.abort(); window.removeEventListener("focus", refreshOnFocus); };
-    // This form is keyed by question and authenticated user.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storageKey]);
+    return () => { controller.abort(); operation.current?.abort(); };
+  }, [userId, storageKey, check]);
 
   useEffect(() => {
     if (entry?.status !== "processing" && usage.pending === 0) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
-      await check(controller.signal);
-      await refresh(controller.signal).catch(() => {});
+      if (trackedId.current) await check(controller.signal);
+      else await refreshUsage(controller.signal).catch(() => {});
       if (!controller.signal.aborted && (trackedId.current || usage.pending > 0)) timer = setTimeout(() => void poll(), 3000);
     }
     timer = setTimeout(() => void poll(), 3000);
     return () => { clearTimeout(timer); controller.abort(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entry?.status, usage.pending]);
+  }, [entry?.status, usage.pending, check, refreshUsage]);
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -110,7 +93,7 @@ export default function WritingAnswer({ setId, setNumber, slot, draft, initialUs
       setLoginNotice(true);
       return;
     }
-    if (!config || !enabled || busy || processing || isEmpty || tooLong || exhausted) return;
+    if (!enabled || busy || processing || isEmpty || tooLong || exhausted) return;
     const answer = slot < 53 ? { a: draft.a ?? "", b: draft.b ?? "" } : { text: draft.text ?? "" };
     const submission = pending.current ?? { id: trackedId.current ?? crypto.randomUUID(), setId, typeSlot: slot, answer,
       priceVersion: config.priceVersion, feedbackLanguage: language };
@@ -121,7 +104,7 @@ export default function WritingAnswer({ setId, setNumber, slot, draft, initialUs
     setBusy(true); setError(""); setEntry(null); setResultOpen(true);
     try {
       const result = await submitWriting(submission, controller.signal, config.timeoutSeconds);
-      if (!controller.signal.aborted) accept(result);
+      if (!controller.signal.aborted && trackedId.current === submission.id) accept(result, controller.signal);
     } catch (cause) {
       if (controller.signal.aborted) return;
       if (cause instanceof WritingError && rejected.has(cause.code)) {
@@ -129,26 +112,27 @@ export default function WritingAnswer({ setId, setNumber, slot, draft, initialUs
         setResultOpen(false);
         setError(cause.code);
         if (cause.status === 401) void refreshSession();
+        if (cause.code === "price_changed" || cause.code === "evaluation_unavailable") {
+          await refreshConfig(controller.signal).catch(() => {});
+        } else if (cause.code === "evaluation_limit_reached") {
+          await refreshUsage(controller.signal).catch(() => {});
+        }
       } else {
         setUncertain(true);
         await check(controller.signal);
       }
     } finally {
-      if (!controller.signal.aborted) {
-        setBusy(false);
-        void refresh(controller.signal).catch(() => {});
-      }
+      if (!controller.signal.aborted) setBusy(false);
     }
   }
 
   function checkStatus() {
-    const controller = new AbortController(); operation.current = controller;
-    void check(controller.signal).then(() => refresh(controller.signal)).catch(() => {});
+    if (operation.current) void check(operation.current.signal);
   }
 
   const keys: (keyof LearnerAnswer)[] = slot < 53 ? ["a", "b"] : ["text"];
   const limit = slot < 53 ? 100 : 1000;
-  const enabled = config?.enabled;
+  const enabled = config.enabled;
   const limitReached = usage.used >= usage.limit;
   const exhausted = usage.remaining === 0 && !uncertain;
   const isEmpty = keys.every(key => !(draft[key] ?? "").trim());

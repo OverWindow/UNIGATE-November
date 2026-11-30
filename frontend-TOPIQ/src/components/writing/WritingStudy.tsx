@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/app/providers";
-import { WritingError, writingRequest, unlockWriting, type WritingDetail, type LearnerAnswer, type EvaluationConfig } from "@/lib/writing/writing-api";
+import { WritingError, writingRequest, unlockWriting, type WritingDetail, type LearnerAnswer, type EvaluationConfig, type EvaluationUsage } from "@/lib/writing/writing-api";
 import { writingContent } from "@/lib/writing/writing-content";
 import WritingAnswer from "./WritingAnswer";
 import WritingQuestionContent from "./WritingQuestionContent";
@@ -16,6 +16,8 @@ export default function WritingStudy({ id }: { id: string }) {
   const [error, setError] = useState<unknown>(null);
   const [revision, setRevision] = useState(0);
   const [config, setConfig] = useState<EvaluationConfig | null>(null);
+  const configRequest = useRef(0);
+  const slotsUpdatedDuringRefresh = useRef<Set<number> | null>(null);
   const [unlocking, setUnlocking] = useState(false);
   const [unlockError, setUnlockError] = useState("");
   const unlockOperation = useRef<AbortController | null>(null);
@@ -25,9 +27,37 @@ export default function WritingStudy({ id }: { id: string }) {
   const prompt = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef(false);
 
-  const markSubmitted = useCallback((slot: number) => {
-    setData(previous => !previous || previous.submittedSlots?.includes(slot) ? previous : {
-      ...previous, submittedSlots: [...(previous.submittedSlots ?? []), slot].sort((a, b) => a - b),
+  const refreshConfig = useCallback(async (signal: AbortSignal) => {
+    const request = ++configRequest.current;
+    const next = await writingRequest<EvaluationConfig>("evaluation-config/", signal);
+    if (!signal.aborted && request === configRequest.current) setConfig(next);
+  }, []);
+
+  const refreshUsage = useCallback(async (signal: AbortSignal) => {
+    const updatedSlots = new Set<number>();
+    slotsUpdatedDuringRefresh.current = updatedSlots;
+    const detail = await writingRequest<WritingDetail>(`sets/${id}/`, signal);
+    if (signal.aborted || slotsUpdatedDuringRefresh.current !== updatedSlots) return;
+    slotsUpdatedDuringRefresh.current = null;
+    setData(previous => {
+      if (!previous) return previous;
+      const usage = { ...detail.evaluationUsage };
+      const submitted = new Set(detail.submittedSlots);
+      // Keep evaluation results received while the set request was in flight.
+      for (const slot of updatedSlots) {
+        usage[slot] = previous.evaluationUsage[slot];
+        submitted.add(slot);
+      }
+      return { ...previous, evaluationUsage: usage, submittedSlots: [...submitted].sort((a, b) => a - b) };
+    });
+  }, [id]);
+
+  const markSubmitted = useCallback((slot: number, usage?: EvaluationUsage) => {
+    slotsUpdatedDuringRefresh.current?.add(slot);
+    setData(previous => previous && {
+      ...previous,
+      submittedSlots: previous.submittedSlots.includes(slot) ? previous.submittedSlots : [...previous.submittedSlots, slot].sort((a, b) => a - b),
+      evaluationUsage: usage ? { ...previous.evaluationUsage, [slot]: usage } : previous.evaluationUsage,
     });
   }, []);
 
@@ -61,17 +91,26 @@ export default function WritingStudy({ id }: { id: string }) {
       return;
     }
     const controller = new AbortController();
-    void writingRequest<EvaluationConfig>("evaluation-config/", controller.signal).then(nextConfig => {
-      if (!controller.signal.aborted) setConfig(nextConfig);
-      return writingRequest<WritingDetail>(`sets/${id}/`, controller.signal);
-    }).then(result => {
+    void refreshConfig(controller.signal).then(() => writingRequest<WritingDetail>(`sets/${id}/`, controller.signal)).then(result => {
       if (!controller.signal.aborted) setData(result);
     }).catch(cause => { if (!controller.signal.aborted) {
       setError(cause);
       if (cause instanceof WritingError && cause.status === 401) void refreshSession();
     } });
     return () => controller.abort();
-  }, [id, revision, refreshSession]);
+  }, [id, revision, refreshConfig, refreshSession]);
+
+  const setIsOpen = data !== null;
+  useEffect(() => {
+    if (!setIsOpen) return;
+    const controller = new AbortController();
+    const refreshOnFocus = () => {
+      void refreshUsage(controller.signal).catch(() => {});
+      void refreshConfig(controller.signal).catch(() => {});
+    };
+    window.addEventListener("focus", refreshOnFocus);
+    return () => { controller.abort(); window.removeEventListener("focus", refreshOnFocus); };
+  }, [setIsOpen, refreshConfig, refreshUsage]);
 
   useEffect(() => {
     if (pendingFocus.current) {
@@ -103,7 +142,7 @@ export default function WritingStudy({ id }: { id: string }) {
     </section> : error ? <div className="writing-status" role="alert">
       <p>{error instanceof WritingError && error.status === 404 ? t.notFound : t.error}</p>
       <button className="button writing-secondary" onClick={() => setRevision(value => value + 1)}>{t.retry}</button>
-    </div> : !data || !question ? <p className="writing-status" role="status">{t.loading}</p> : <>
+    </div> : !data || !question || !config ? <p className="writing-status" role="status">{t.loading}</p> : <>
       <h1 className="writing-study-heading">{t.set} {data.number}</h1>
       <nav className="writing-question-nav section-switch" aria-label={t.navigation}>
         {data.questions.map((entry, position) => <button type="button" key={entry.number}
@@ -121,7 +160,7 @@ export default function WritingStudy({ id }: { id: string }) {
           <WritingQuestionContent question={question} language={language} />
         </div>
         <WritingAnswer key={question.number} setId={id} setNumber={data.number} slot={question.number} draft={drafts[question.number] ?? {}}
-          initialUsage={data.evaluationUsage[question.number]}
+          config={config} usage={data.evaluationUsage[question.number]} refreshConfig={refreshConfig} refreshUsage={refreshUsage}
           onChange={answer => setDrafts(previous => ({ ...previous, [question.number]: answer }))} onSubmitted={markSubmitted} />
       </article>
       {(question.number === 53 || question.number === 54) && <WritingQuestionPreview key={`${id}-${question.number}`}
