@@ -51,16 +51,7 @@ export default function LandingPage() {
             </div>
             <LandingCharacter />
           </div>
-          <section className={styles.filmSection} aria-labelledby="product-film-title"
-            onPointerMove={({ currentTarget, pointerType, clientX, clientY }) => {
-              if (pointerType !== "mouse") return;
-              const { left, top } = currentTarget.getBoundingClientRect();
-              currentTarget.style.setProperty("--film-light-x", `${clientX - left}px`);
-              currentTarget.style.setProperty("--film-light-y", `${clientY - top}px`);
-              currentTarget.dataset.pointerActive = "true";
-            }}
-            onPointerLeave={({ currentTarget }) => { delete currentTarget.dataset.pointerActive; }}>
-            <div className={styles.filmBackdrop} aria-hidden="true" />
+          <section className={styles.filmSection} aria-labelledby="product-film-title">
             <div className={styles.container}>
               <h2 id="product-film-title" className={styles.heading}>{t.filmTitle}</h2>
               <ProductFilm language={language} />
