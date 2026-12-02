@@ -1,7 +1,7 @@
 export type Language = "ko" | "en" | "id";
 
 interface LandingContent {
-  navigation: [string, string, string, string, string];
+  navigation: [string, string, string, string, string, string];
   accessibility: {
     home: string;
     language: string;
@@ -15,7 +15,7 @@ interface LandingContent {
 
 export const landingContent: Record<Language, LandingContent> = {
   ko: {
-    navigation: ["홈", "PBT", "IBT", "단어장", "AI 쓰기 튜터"],
+    navigation: ["홈", "요금제", "PBT", "IBT", "단어장", "AI 쓰기 튜터"],
     accessibility: {
       home: "TOPIQ 처음으로",
       language: "화면 언어 선택",
@@ -27,7 +27,7 @@ export const landingContent: Record<Language, LandingContent> = {
     footer: { parent: "UNIGATE 소개", top: "맨 위로", licenses: "오픈소스 라이선스", trademark: "UNIGATE는 등록상표입니다. 대한민국 출원 제40-2026-0039342호, 인도네시아 등록 제IDM001488588호.", billing: "결제·환불 문의", settings: "설정", typingRhythm: "한글 타자 리듬게임" },
   },
   en: {
-    navigation: ["Home", "PBT", "IBT", "Vocabulary", "AI Writing Tutor"],
+    navigation: ["Home", "Plans", "PBT", "IBT", "Vocabulary", "AI Writing Tutor"],
     accessibility: {
       home: "TOPIQ home",
       language: "Choose a language",
@@ -39,7 +39,7 @@ export const landingContent: Record<Language, LandingContent> = {
     footer: { parent: "About UNIGATE", top: "Back to top", licenses: "Open-source licenses", trademark: "UNIGATE is a registered trademark. Republic of Korea application No. 40-2026-0039342 and Indonesia registration No. IDM001488588.", billing: "Payment and refund inquiries", settings: "Settings", typingRhythm: "Korean typing rhythm game" },
   },
   id: {
-    navigation: ["Beranda", "PBT", "IBT", "Kosakata", "Tutor Menulis AI"],
+    navigation: ["Beranda", "Paket", "PBT", "IBT", "Kosakata", "Tutor Menulis AI"],
     accessibility: {
       home: "Beranda TOPIQ",
       language: "Pilih bahasa",

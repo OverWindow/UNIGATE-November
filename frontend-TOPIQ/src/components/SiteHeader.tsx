@@ -7,6 +7,7 @@ import useRouter from "@/lib/use-navigation-router";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, CreditCard, Globe, Layers, LogOut, Menu, Settings, UserRound, X } from "lucide-react";
 import { useApp } from "@/app/providers";
+import { trackEvent } from "@/lib/analytics";
 import { authContent } from "@/lib/auth/auth-content";
 import { landingContent, type Language } from "@/lib/landing-content";
 import { isPasswordConfirmPath, localizedPath, unlocalizedPath } from "@/lib/locale-path";
@@ -16,6 +17,7 @@ const languages: { code: Language; name: string }[] = [
   { code: "en", name: "English" },
   { code: "id", name: "Bahasa Indonesia" },
 ];
+const navigationPaths = ["/", "/plans", "/pbt", "/ibt", "/vocabulary", "/writing"] as const;
 
 export function Logo({ className = "", loading = "lazy" }: { className?: string; loading?: "eager" | "lazy" }) {
   return <Image className={`topiq-logo ${className}`} src="/brand/topiq-logo.png" alt="TOPIQ" width={1945} height={808} sizes="112px" loading={loading} />;
@@ -62,14 +64,14 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
     finally { setLoggingOut(false); }
   }
 
-  const navigation = t.navigation.map((label, index) => {
-    const href = index === 0 ? "/" : index === 1 ? "/pbt" : index === 2 ? "/ibt" : index === 3 ? "/vocabulary" : index === 4 ? "/writing" : undefined;
-    return href ? (
-      <Link key={href} href={localizedPath(href, language)} aria-current={routePath === href || ((href === "/vocabulary" || href === "/writing") && routePath.startsWith(`${href}/`)) ? "page" : undefined} onClick={() => setMenuOpen(false)}>{label}</Link>
-    ) : (
-      <button className="pending-nav-button" type="button" key={label} disabled>{label}</button>
-    );
-  });
+  const navigation = navigationPaths.map((href, index) => (
+    <Link key={href} href={localizedPath(href, language)}
+      aria-current={routePath === href || ((href === "/vocabulary" || href === "/writing") && routePath.startsWith(`${href}/`)) ? "page" : undefined}
+      onClick={() => {
+        setMenuOpen(false);
+        if (href === "/plans") trackEvent("select_content", { content_type: "navigation", content_id: "plans" });
+      }}>{t.navigation[index]}</Link>
+  ));
 
   return (
     <>

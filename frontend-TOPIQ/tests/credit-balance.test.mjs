@@ -23,7 +23,8 @@ const imports = {
   },
   "next/navigation": { usePathname: () => path, useSearchParams: () => search, useRouter: () => ({}) },
   "next/image": { default: () => null },
-  "next/link": { default: ({ href, children, "data-plans-checkout": checkout }) => React.createElement("a", { "data-plans-checkout": checkout, href }, children) },
+  "next/link": { default: ({ href, children, "data-plans-checkout": checkout, "aria-current": current }) =>
+    React.createElement("a", { "data-plans-checkout": checkout, href, "aria-current": current }, children) },
   "@/app/providers": { useApp: () => session },
   "@/lib/seo": { requestLanguage: async () => session.language },
   "@/lib/use-navigation-router": { default: () => ({}) },
@@ -287,6 +288,20 @@ test("settings follows plans in the account menu", () => {
   assert.ok(page.html.includes(encodeURIComponent(`/plans?purchase=${id}&cancelled=1`)));
   assert.deepEqual(requests, []);
   page.unmount();
+});
+
+test("the desktop and mobile menus put localized plans after home and mark the current page", () => {
+  for (const [language, prefix, home, plans] of [["ko", "", "홈", "요금제"], ["en", "/en", "Home", "Plans"], ["id", "/id", "Beranda", "Paket"]]) {
+    session.language = language;
+    path = `${prefix}/plans`;
+    const header = mount(SiteHeader);
+    const menus = [...header.html.matchAll(/<nav class="(?:desktop|mobile)-navigation"[^>]*>(.*?)<\/nav>/g)];
+    assert.equal(menus.length, 2);
+    for (const [, links] of menus) {
+      assert.ok(links.startsWith(`<a href="${prefix || "/"}">${home}</a><a href="${path}" aria-current="page">${plans}</a>`));
+    }
+    header.unmount();
+  }
 });
 
 test("guests can browse all plans and each Plus card returns them to plans after login", () => {
