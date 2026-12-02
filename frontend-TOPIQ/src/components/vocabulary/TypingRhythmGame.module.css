@@ -5,7 +5,7 @@
   color: #19233c;
 }
 
-.topline, .topline > *, .bottomline, .subtitle, .action, .pad {
+.topline, .topline > *, .bottomline, .action, .pad {
   display: flex;
   align-items: center;
 }
@@ -14,8 +14,6 @@
 .topline a:hover, .topline button:hover { color: #263f9b; }
 .topline .tools { gap: 12px; }
 .tools > button { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; }
-.heading { margin: 10px 0 0; font-size: clamp(27px, 4vw, 39px); font-weight: 760; letter-spacing: -.055em; line-height: 1.14; }
-.subtitle { gap: 6px; margin: 7px 0 0; color: #526077; font-size: 14px; line-height: 1.55; }
 
 .hud { display: flex; margin: 16px 0 10px; font-variant-numeric: tabular-nums; }
 .hud > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding-inline: clamp(8px, 3vw, 24px); }
@@ -126,7 +124,6 @@
   width: min(100%, 420px);
   padding: clamp(16px, 3.2vw, 30px);
   border: 1px solid #596887;
-  border-top: 3px solid #99dccc;
   border-radius: 12px;
   background: #202c48;
   box-shadow: 0 7px 0 #11192a, 0 16px 40px #0a102a73;
@@ -186,10 +183,8 @@
 
 @media (max-height: 650px) {
   .shell { padding-top: 4px; }
-  .heading { margin-top: 1px; font-size: 25px; }
-  .subtitle { margin-top: 2px; }
   .hud { margin: 7px 0; }
-  .board { --keys: 46px; height: clamp(212px, calc(100svh - var(--header-height) - 170px), 360px); }
+  .board { --keys: 46px; height: clamp(212px, calc(100svh - var(--header-height) - 110px), 360px); }
   .panel { padding: 10px 14px; }
   .panel::before { display: none; }
   .action { margin-top: 8px; }
@@ -201,13 +196,11 @@
     display: grid;
     width: min(100% - 32px, 900px);
     grid-template-columns: minmax(145px, 1fr) minmax(0, 2.15fr);
-    grid-template-rows: auto auto auto 1fr auto;
-    grid-template-areas: "top top" "title board" "song board" "hud board" ". progress";
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "top top" "hud board" ". progress";
     column-gap: 16px;
   }
   .topline { grid-area: top; }
-  .heading { grid-area: title; }
-  .subtitle { grid-area: song; }
   .hud { grid-area: hud; flex-direction: column; gap: 4px; }
   .hud > div { padding: 0; }
   .hud > div + div { border-left: 0; }

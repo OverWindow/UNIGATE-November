@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Music2, Pause, Play, RotateCcw } from "lucide-react";
+import { ArrowLeft, Pause, Play, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/app/providers";
@@ -16,7 +16,6 @@ const copy = {
   ko: {
     title: "한글 리듬 타자", back: "단어장", start: "게임 시작", loading: "음원 여는 중…",
     hint: "자모 타일이 아래쪽의 빈 테두리와 딱 겹칠 때 해당 키를 누르거나 패드를 탭하세요.",
-    soundHint: "소리를 켜고 음악에 맞춰 연주해 보세요.",
     score: "점수", combo: "콤보", best: "최고 콤보", hits: "맞힌 노트",
     pause: "일시정지", paused: "잠시 멈춤", resume: "계속하기", done: "연주 완료!", again: "다시 연주",
     error: "음원을 재생할 수 없어요.", retry: "다시 시도", ready: "박자를 들어보세요",
@@ -25,7 +24,6 @@ const copy = {
   en: {
     title: "Hangul Rhythm Typing", back: "Vocabulary", start: "Start game", loading: "Loading track…",
     hint: "Press the key or tap its pad when the falling tile lines up exactly with the outline at the bottom.",
-    soundHint: "Turn on your sound and play along with the music.",
     score: "Score", combo: "Combo", best: "Best combo", hits: "Notes hit",
     pause: "Pause", paused: "Paused", resume: "Resume", done: "Track complete!", again: "Play again",
     error: "The track could not be played.", retry: "Try again", ready: "Listen for the beat",
@@ -34,7 +32,6 @@ const copy = {
   id: {
     title: "Ketik Irama Hangeul", back: "Kosakata", start: "Mulai bermain", loading: "Memuat lagu…",
     hint: "Saat ubin huruf tepat bertumpuk dengan bingkai di bawah, tekan tombolnya atau ketuk pad.",
-    soundHint: "Nyalakan suara dan ikuti irama musiknya.",
     score: "Skor", combo: "Kombo", best: "Kombo terbaik", hits: "Not tepat",
     pause: "Jeda", paused: "Dijeda", resume: "Lanjutkan", done: "Lagu selesai!", again: "Main lagi",
     error: "Lagu tidak dapat diputar.", retry: "Coba lagi", ready: "Dengarkan iramanya",
@@ -242,11 +239,13 @@ export default function TypingRhythmGame() {
       <div className={styles.tools}>
         {inPlay && <button type="button" onClick={() => audio.current?.pause()}><Pause size={15} aria-hidden="true" />{t.pause}</button>}
         <TypingRhythmSettings language={language} glyphs={glyphs} disabled={phase === "loading"}
-          onOpen={() => { if (inPlay) audio.current?.pause(); }} onSave={saveGlyphs} />
+          onOpen={() => {
+            if (inPlay) audio.current?.pause();
+            trackEvent("rhythm_settings_open", level);
+          }} onSave={saveGlyphs} />
       </div>
     </div>
-    <h1 id="rhythm-title" className={styles.heading}>{t.title}</h1>
-    <p className={styles.subtitle}><Music2 size={15} aria-hidden="true" />100 BPM · {clock(duration)}</p>
+    <h1 id="rhythm-title" className="sr-only">{t.title}</h1>
     <dl className={styles.hud}>
       <div><dt>{t.score}</dt><dd>{view.score}</dd></div>
       <div><dt>{t.combo}</dt><dd>{view.combo}</dd></div>
@@ -284,9 +283,7 @@ export default function TypingRhythmGame() {
         <h2>{title}</h2>
         {phase === "done" ? <p className={styles.summary}>{t.hits} <strong>{view.hits} / {CHART.length}</strong></p>
           : (phase === "ready" || phase === "loading") && <p className={styles.tip}>{t.hint}</p>}
-        {phase === "ready" && <p id="rhythm-sound-hint" className={styles.tip}><span aria-hidden="true">🔊</span> {t.soundHint}</p>}
-        <button ref={actionButton} type="button" className={styles.action} onClick={play} disabled={phase === "loading"}
-          aria-describedby={phase === "ready" ? "rhythm-sound-hint" : undefined}>
+        <button ref={actionButton} type="button" className={styles.action} onClick={play} disabled={phase === "loading"}>
           {phase === "done" ? <RotateCcw size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}{action}
         </button>
       </div></div>}

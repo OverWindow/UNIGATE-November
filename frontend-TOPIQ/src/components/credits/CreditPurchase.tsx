@@ -9,12 +9,13 @@ import { confirmMonthlyTrial, creditsRequest, startCreditPurchase, startPlanPurc
   type CreditPurchaseStatus, type MonthlyPlanOffer, type PlanAccount, type ScheduledPlanChange, type TrialQuote } from "@/lib/writing/writing-api";
 import PlanChangeControls from "./PlanChangeControls";
 import PlanOffers from "./PlanOffers";
+import PaymentNoticeDialog, { showPaymentNotice } from "./PaymentNoticeDialog";
 import TrialConsent from "./TrialConsent";
 
 type Notice = keyof typeof creditsContent.ko.checkout | "planInUse" | "cardUsed" | "accountUsed" | "cardUnavailable" |
   "trialChecking" | "trialCreating" | "trialStarted" | "trialEnded" | "trialDelayed";
 type CheckoutPrice = CreditPrice & { months?: number; monthlyOffer?: MonthlyPlanOffer };
-interface Attempt { attemptId: string; price: CheckoutPrice; orderId?: string }
+interface Attempt { attemptId: string; price: CheckoutPrice; orderId?: string; checkoutReported?: boolean }
 
 function savedAttempt(key: string): Attempt | null {
   try {
@@ -45,6 +46,9 @@ export default function CreditPurchase({ userId, returnId, cancelled, onFulfille
   const [consent, setConsent] = useState<{ id: string; quote: TrialQuote } | null>(null);
   const [consentNotice, setConsentNotice] = useState<"termsChanged" | "confirmAgain" | null>(null);
   const operation = useRef<AbortController | null>(null);
+  const paymentDialog = useRef<HTMLDialogElement>(null);
+  const queuedOffer = useRef<CheckoutPrice>(undefined);
+  const paymentFlow = isPlan ? "plus_checkout" : "credit_topup";
 
   const remember = useCallback((value: Attempt | null) => {
     attempt.current = value;
@@ -167,7 +171,7 @@ export default function CreditPurchase({ userId, returnId, cancelled, onFulfille
     try {
       const prior = attempt.current;
       const priorOffer = prior?.price.monthlyOffer ?? (prior?.price.months === 1 ? "monthly_trial" : undefined);
-      const current = prior && prior.price.priceId === selected.priceId && prior.price.months === offer?.months
+      const current: Attempt = prior && prior.price.priceId === selected.priceId && prior.price.months === offer?.months
         && priorOffer === offer?.monthlyOffer
         ? prior : { attemptId: crypto.randomUUID(), price: selected };
       // Persist before sending the request so a lost response can be retried.
@@ -177,14 +181,18 @@ export default function CreditPurchase({ userId, returnId, cancelled, onFulfille
         ? await startPlanPurchase(current.attemptId, selected.priceId, offer.months, controller.signal, offer.monthlyOffer, gaClientId)
         : await startCreditPurchase(current.attemptId, selected.priceId, controller.signal, gaClientId);
       if (controller.signal.aborted) return;
-      remember({ ...current, orderId: order.id });
+      const updated = { ...current, orderId: order.id };
+      remember(updated);
       if (order.status !== "pending") applyOrder(order, controller.signal);
       else if (order.checkoutUrl) {
-        const value = offer?.monthlyOffer === "monthly_trial" ? 0 : selected.amount;
-        trackEvent("begin_checkout", {
-          currency: selected.currency.toUpperCase(), value,
-          items: [{ item_id: offer?.months ? `plus_${offer.months}m` : "credit_pack", price: value, quantity: 1 }],
-        });
+        if (!updated.checkoutReported) {
+          remember({ ...updated, checkoutReported: true });
+          const value = offer?.monthlyOffer === "monthly_trial" ? 0 : selected.amount;
+          trackEvent("begin_checkout", {
+            currency: selected.currency.toUpperCase(), value,
+            items: [{ item_id: offer?.months ? `plus_${offer.months}m` : "credit_pack", price: value, quantity: 1 }],
+          });
+        }
         // Stripe's shared return URL has no locale prefix.
         if (isPlan) setLanguage(language);
         onCheckout?.();
@@ -220,6 +228,11 @@ export default function CreditPurchase({ userId, returnId, cancelled, onFulfille
 
   const retryCheck = notice === "delayed" || notice === "trialDelayed" || notice === "checkError";
   const blocked = notice === "opening" || notice === "checking" || notice === "trialChecking" || notice === "trialCreating" || retryCheck;
+  function requestCheckout(offer?: CheckoutPrice) {
+    if (blocked || operation.current || paymentDialog.current?.open) return;
+    queuedOffer.current = offer;
+    showPaymentNotice(paymentDialog.current, paymentFlow);
+  }
   const canSubscribe = planAccount && !planAccount.active && !planAccount.subscription;
   const trialNotices = { trialChecking: p.trial.checking, trialCreating: p.trial.creating, trialDelayed: p.trial.delayed,
     trialStarted: p.trial.started, trialEnded: p.trial.ended, cardUsed: p.trial.cardUsed, accountUsed: p.trial.accountUsed,
@@ -237,13 +250,13 @@ export default function CreditPurchase({ userId, returnId, cancelled, onFulfille
         const available = priceId && (months !== 1 || monthlyOffer);
         const label = !available ? p.unavailable : monthlyOffer === "monthly_trial" ? p.trial.start : p.trial.pay;
         return <button type="button" className={`button ${months === 1 ? "button-primary" : "plan-pay-button"}`} disabled={blocked || !available}
-          aria-label={`${p.term(months)} · ${label}`} aria-describedby="plan-card-notice"
-          onClick={() => available && priceId && void buy({ priceId, currency, amount, credits: bonusCredits, months, monthlyOffer })}>{label}</button>;
+          aria-label={`${p.term(months)} · ${label}`} aria-describedby="plan-card-notice" aria-haspopup="dialog"
+          onClick={() => available && priceId && requestCheckout({ priceId, currency, amount, credits: bonusCredits, months, monthlyOffer })}>{label}</button>;
       }} /> : <PlanChangeControls account={planAccount} onRefresh={onPlanRefresh} />) : price === "unavailable" ? <>
       <p role="status">{t.priceUnavailable}</p>
       <button type="button" className="button credits-secondary" onClick={reloadPrice}>{t.retry}</button>
     </> : price ? <>
-      <button type="button" className="credits-topup-button" aria-describedby="credit-card-notice" disabled={blocked} onClick={() => void buy()}>
+      <button type="button" className="credits-topup-button" aria-describedby="credit-card-notice" aria-haspopup="dialog" disabled={blocked} onClick={() => requestCheckout()}>
         {t.topup}
       </button>
     </> : <p role="status">{t.priceLoading}</p>}
@@ -251,5 +264,7 @@ export default function CreditPurchase({ userId, returnId, cancelled, onFulfille
       href={localizedPath("/settings/subscription", language)}>{p.settingsTitle}</Link>}
     {retryCheck && <button type="button" className="button credits-secondary" onClick={() => setCheckCount(count => count + 1)}>
       {notice === "trialDelayed" ? p.trial.retry : t.checkAgain}</button>}
+    {(!isPlan || (canSubscribe && !consent)) && <PaymentNoticeDialog dialog={paymentDialog} flow={paymentFlow} busy={blocked}
+      onConfirm={() => void buy(queuedOffer.current)} />}
   </div>;
 }

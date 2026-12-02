@@ -37,6 +37,10 @@
 .billing-contact-dialog::backdrop { background: #14233d80; }
 .billing-contact-dialog h2 { margin-bottom: 12px; font-size: 22px; font-weight: 650; }
 .billing-contact-dialog p { font-size: 14px; line-height: 1.65; }
+.payment-notice-heading { margin-bottom: 4px; font-size: 15px; font-weight: 650; }
+.payment-notice-details { margin-block: 10px 20px; }
+.payment-notice-details summary { min-height: 44px; padding-block: 11px; border-radius: 6px; color: #244e9e; font-size: 14px; font-weight: 650; cursor: pointer; }
+.payment-notice-details p { padding: 12px 14px; border-radius: 10px; background: #f4f7fc; word-break: keep-all; overflow-wrap: anywhere; }
 .billing-contact-dialog dl { display: grid; gap: 16px; margin: 20px 0 12px; padding: 16px; border-radius: 12px; background: #f4f7fc; }
 .billing-contact-dialog dt { color: #52647e; font-size: 13px; }
 .billing-contact-dialog dd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }

@@ -6,6 +6,7 @@ import { plansContent } from "@/lib/plans-content";
 import { cancelPlanChange, schedulePlanChange, WritingError, type PlanAccount,
   type ScheduledPlanChange, type SubscriptionAccount } from "@/lib/writing/writing-api";
 import PlanOffers from "./PlanOffers";
+import PaymentNoticeDialog, { showPaymentNotice } from "./PaymentNoticeDialog";
 
 export function usePlanRefresh(account: SubscriptionAccount | PlanAccount | null, reload: () => void) {
   useEffect(() => {
@@ -118,22 +119,16 @@ function ChangeOffer({ months, busy, effectiveAt, date, today, amount, onConfirm
   const { language } = useApp();
   const p = plansContent[language];
   const dialog = useRef<HTMLDialogElement>(null);
-  const title = useId();
   return <>
     <button type="button" className="button button-primary" disabled={busy} aria-haspopup="dialog"
-      onClick={() => dialog.current?.showModal()}>{p.change.select(months)}</button>
-    <dialog ref={dialog} className="billing-contact-dialog" aria-labelledby={title}>
-      <h2 id={title}>{p.change.select(months)}</h2>
+      onClick={() => showPaymentNotice(dialog.current, "plan_change")}>{p.change.select(months)}</button>
+    <PaymentNoticeDialog dialog={dialog} flow="plan_change" title={p.change.select(months)}
+      confirmLabel={p.change.confirm} busy={busy} onConfirm={onConfirm}>
       <dl>
         <div><dt>{p.change.today}</dt><dd>{today}</dd></div>
         <div><dt>{p.change.effective}</dt><dd><time dateTime={effectiveAt}>{date}</time></dd></div>
         <div><dt>{p.change.nextCharge}</dt><dd>{amount} · {p.interval(months)}</dd></div>
       </dl>
-      <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className="button credits-secondary" onClick={() => dialog.current?.close()}>{p.change.back}</button>
-        <button type="button" className="button button-primary" disabled={busy}
-          onClick={() => { dialog.current?.close(); onConfirm(); }}>{p.change.confirm}</button>
-      </div>
-    </dialog>
+    </PaymentNoticeDialog>
   </>;
 }

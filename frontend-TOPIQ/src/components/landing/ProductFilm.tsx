@@ -100,6 +100,7 @@ export default function ProductFilm({ language }: { language: Language }) {
     <div className={styles.filmControls} data-started={started}>
       <button type="button" aria-label={playing ? t.pause : t.play} onClick={togglePlayback}>
         {playing ? <Pause size={19} aria-hidden="true" /> : <Play size={19} fill="currentColor" aria-hidden="true" />}
+        {!started && <span>{t.play}</span>}
       </button>
       {started && <>
         <input type="range" min="0" max={duration} step="any" value={Math.min(position, duration)} disabled={!duration}

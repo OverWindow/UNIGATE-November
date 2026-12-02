@@ -46,12 +46,39 @@
 .flow { background: radial-gradient(circle at 12% 20%, #2d5ec50e, transparent 544px), radial-gradient(circle at 88% 68%, #2d5ec50f, transparent 608px), radial-gradient(circle at 55% 92%, #ea66410d, transparent 512px), linear-gradient(#f3f4f6 0%, #f7f8fb 28%, #fff 55%, #f5f7fb 78%, #fff 100%); }
 .plans { position: relative; isolation: isolate; }
 .filmSection, .cardsArea { position: relative; z-index: 1; }
-.filmSection { padding-bottom: 48px; }
-.filmSection > .heading { text-align: center; }
-.filmPlayer { position: relative; width: min(92%, 720px); margin: 24px auto 0; overflow: hidden; border-radius: 14px; background: #edf2fc; }
-.film { display: block; width: 100%; aspect-ratio: 16 / 9; }
-.filmPlayer:fullscreen { display: grid; place-items: center; width: 100%; height: 100%; margin: 0; border-radius: 0; background: #000; }
-.filmPlayer:fullscreen .film { height: 100%; object-fit: contain; }
+.filmSection { isolation: isolate; padding-block: 12px 56px; }
+.filmSection .heading { text-align: center; }
+.filmBackdrop { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.filmBackdrop::before, .filmBackdrop::after { content: ""; position: absolute; inset: 0; }
+.filmBackdrop::before {
+  background:
+    radial-gradient(circle at 1px 1px, #5273ac47 1px, transparent 1.5px) 0 0 / 18px 18px,
+    radial-gradient(ellipse at 30% 44%, #abc5f597, transparent 65%),
+    radial-gradient(ellipse at 76% 71%, #c5d5fa, transparent 62%);
+  mask-image: radial-gradient(ellipse 52% 58% at 50% 53%, #000 28%, transparent 100%);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .filmBackdrop::after {
+    opacity: 0;
+    background: radial-gradient(circle 220px at var(--film-light-x, 50%) var(--film-light-y, 50%), #89acf470, transparent);
+    transition: opacity .25s ease;
+  }
+  .filmSection[data-pointer-active="true"] .filmBackdrop::after { opacity: 1; }
+}
+.filmPlayer {
+  position: relative;
+  width: min(100%, 800px);
+  margin: clamp(16px, 3vw, 28px) auto 0;
+  padding: clamp(4px, .7vw, 8px);
+  overflow: hidden;
+  border: 1px solid #fff;
+  border-radius: clamp(16px, 2.4vw, 26px);
+  background: #ffffffa8;
+  box-shadow: 0 20px 52px -26px #294c856b, 0 0 0 1px #c6d5eb99;
+}
+.film { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: clamp(11px, 1.7vw, 18px); background: #fff; }
+.filmPlayer:fullscreen { display: grid; place-items: center; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: #000; }
+.filmPlayer:fullscreen .film { height: 100%; border-radius: 0; background: #000; object-fit: contain; }
 .filmControls { position: absolute; inset: auto 10px 10px; display: flex; align-items: center; gap: 6px; padding: 3px 5px; border-radius: 12px; background: rgb(13 27 52 / 68%); color: #fff; }
 .filmControls button { display: grid; flex: none; width: 44px; height: 44px; place-content: center; border-radius: 8px; }
 .filmControls button:hover { background: #ffffff22; }
@@ -70,12 +97,25 @@
 .filmControls input::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4px; appearance: none; border-radius: 50%; background: #d4e3ff; }
 .filmControls input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #d4e3ff; }
 .filmTime { padding-inline: 3px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.filmControls[data-started="false"] { inset: 56% auto auto 50%; transform: translate(-50%, -50%); padding: 0; border-radius: 50%; background: transparent; }
-.filmControls[data-started="false"] button { width: clamp(56px, 9vw, 68px); height: auto; aspect-ratio: 1; border: 2px solid #fff; border-radius: 50%; background: #2d5ec5; box-shadow: 0 6px 22px #1b3b7d40; }
-.filmControls[data-started="false"] button:hover { background: #244e9e; }
-.filmControls[data-started="false"] svg { width: 25px; height: 25px; margin-inline-start: 3px; }
+.filmControls[data-started="false"] { inset: auto auto clamp(14px, 2.5vw, 26px) clamp(14px, 2.5vw, 26px); padding: 0; background: transparent; }
+.filmControls[data-started="false"] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  padding-inline: clamp(12px, 1.8vw, 20px);
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: #244e9e;
+  box-shadow: 0 4px 14px #1b3b7d33;
+  font-size: 14px;
+  font-weight: 650;
+}
+.filmControls[data-started="false"] button:hover { background: #1b3d80; }
+.filmControls[data-started="false"] svg { width: 16px; height: 16px; }
 .filmError { position: absolute; right: 10px; bottom: 66px; left: 10px; width: fit-content; margin: 0 auto; padding: 5px 12px; border-radius: 8px; background: #15243c; color: #fff; font-size: 13px; text-align: center; }
-.filmControls[data-started="false"] + .filmError { bottom: 10px; }
+.filmControls[data-started="false"] + .filmError { bottom: 60px; }
 .cardsArea { padding-block: 64px 56px; }
 .interactiveDots { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; pointer-events: none; mask-image: linear-gradient(transparent, #000 14% 86%, transparent); }
 .planCard { border: 1px solid #d9e1ee; border-radius: 16px; background: #fff; color: #172944; transition: border-color .18s, background-color .18s; }

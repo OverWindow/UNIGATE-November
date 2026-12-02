@@ -45,6 +45,7 @@ const writingApi = load("lib/writing/writing-api.ts");
 imports["@/lib/writing/writing-api"] = writingApi;
 const { default: SiteHeader } = load("components/SiteHeader.tsx");
 imports["./PlanOffers"] = load("components/credits/PlanOffers.tsx");
+imports["./PaymentNoticeDialog"] = load("components/credits/PaymentNoticeDialog.tsx");
 imports["./PlanChangeControls"] = load("components/credits/PlanChangeControls.tsx");
 imports["@/components/credits/PlanChangeControls"] = imports["./PlanChangeControls"];
 imports["./TrialConsent"] = load("components/credits/TrialConsent.tsx");
@@ -76,6 +77,28 @@ function mount(...components) {
     ...components.map(component => React.createElement(component, {}))));
   const cleanups = effects.splice(0).map(setup => setup());
   return { html, unmount: () => cleanups.forEach(cleanup => cleanup?.()) };
+}
+
+function capturePaymentButtons(t) {
+  const clicks = {};
+  const runtime = require("react/jsx-runtime");
+  const { jsx, jsxs } = runtime;
+  t.mock.method(runtime, "jsx", (type, props, key) => {
+    if (type === "button") clicks[props.children] = props.onClick;
+    return jsx(type, props, key);
+  });
+  t.mock.method(runtime, "jsxs", (type, props, key) => {
+    if (type === "dialog" && props.className === "billing-contact-dialog") {
+      props.ref.current = {
+        open: false,
+        querySelector: () => null,
+        showModal() { this.open = true; },
+        close() { this.open = false; },
+      };
+    }
+    return jsxs(type, props, key);
+  });
+  return clicks;
 }
 
 beforeEach(() => {
@@ -189,7 +212,8 @@ test("credit and Plus pages each display one shared billing notice", () => {
   }
 });
 
-test("Each Plus card lists benefits and savings and the selected purchase starts once", async () => {
+test("Each Plus card lists benefits and savings and the selected purchase starts once after confirmation", async t => {
+  const clicks = capturePaymentButtons(t);
   const plans = [[1, 9900], [3, 23900], [6, 43900]].map(([months, amount]) => ({
     months, amount, currency: "krw", priceId: `price_plan_${months}`, bonusCredits: 400, trialDays: months === 1 ? 7 : 0,
   }));
@@ -234,6 +258,9 @@ test("Each Plus card lists benefits and savings and the selected purchase starts
   assert.doesNotMatch(tree.html, /결제 내역/);
   buy();
   buy();
+  assert.equal(posts.length, 0);
+  clicks["계속하기"]();
+  clicks["계속하기"]();
   await setImmediate();
   assert.equal(posts.length, 1);
   assert.deepEqual(checkoutSteps, ["checkout", "https://checkout.stripe.com/example"]);
@@ -322,7 +349,8 @@ test("Plus links subscribers to their separate settings page below the offers", 
   page.unmount();
 });
 
-test("monthly rejoining starts a paid checkout while eligible accounts require a trial offer", async () => {
+test("monthly rejoining starts a paid checkout while eligible accounts require a trial offer", async t => {
+  const clicks = capturePaymentButtons(t);
   const { publicPlans } = require("../src/lib/plans-content.ts");
   const posts = [];
   window.location.assign = () => {};
@@ -347,6 +375,7 @@ test("monthly rejoining starts a paid checkout while eligible accounts require a
       assert.match(monthly, /button-primary[^>]+>결제하고 시작/);
       assert.doesNotMatch(monthly, /7일 동안 0원/);
       button.props.onClick();
+      clicks["계속하기"]();
       await setImmediate();
     }
     for (const term of [quarterly, semiannual]) assert.doesNotMatch(term, /<button[^>]*disabled/);
@@ -470,13 +499,7 @@ test("a longer cycle must be confirmed with the renewal date, price and zero due
   const scheduledChange = { id: "sub_sched_six", months: 6, amount: 43900, effectiveAt: nextBillingAt };
   const updated = [];
   const calls = [];
-  const clicks = {};
-  const runtime = require("react/jsx-runtime");
-  const jsx = runtime.jsx;
-  t.mock.method(runtime, "jsx", (type, props, key) => {
-    if (type === "button") clicks[props.children] = props.onClick;
-    return jsx(type, props, key);
-  });
+  const clicks = capturePaymentButtons(t);
   globalThis.fetch = async (url, options) => {
     if (url === "/api/csrf/") return Response.json({ csrfToken: "synthetic" });
     assert.equal(options.headers["X-CSRFToken"], "synthetic");
@@ -490,6 +513,7 @@ test("a longer cycle must be confirmed with the renewal date, price and zero due
   assert.match(page.html, /<dialog[^>]*aria-labelledby=/);
   assert.match(page.html, /오늘 결제할 금액<\/dt><dd>₩0/);
   assert.match(page.html, /다음 결제 금액<\/dt><dd>₩43,900 · 6개월마다/);
+  assert.match(page.html, /결제 주의사항/);
   assert.ok(page.html.includes(`dateTime="${nextBillingAt}"`));
   clicks["6개월로 변경"]();
   clicks["돌아가기"]();
@@ -797,10 +821,17 @@ test("the billing dialog shows selectable order details and email instructions i
 });
 
 test("top-up badge preserves the checkout attempt and Price ID across double clicks and retries", async t => {
+  const clicks = capturePaymentButtons(t);
   const attemptId = "10c9b4ea-f68f-44c2-bb79-4bf13d951ab2";
   savedCheckout(t, attemptId);
-  const attempts = [], redirects = [];
+  const attempts = [], redirects = [], events = [];
   window.location = { assign: url => redirects.push(url) };
+  window.setTimeout = setTimeout;
+  window.clearTimeout = clearTimeout;
+  window.gtag = (command, name, params, callback) => {
+    if (command === "get") callback(undefined);
+    else events.push([name, params]);
+  };
   let loseResponse;
   globalThis.fetch = async (url, options) => {
     if (url === "/api/csrf/") return Response.json({ csrfToken: "synthetic" });
@@ -814,6 +845,12 @@ test("top-up badge preserves the checkout attempt and Price ID across double cli
   assert.doesNotMatch(first.html, /id="credit-card-notice"/);
   first.click();
   first.click();
+  clicks["돌아가기"]();
+  await setImmediate();
+  assert.equal(attempts.length, 0);
+  first.click();
+  clicks["계속하기"]();
+  clicks["계속하기"]();
   await setImmediate();
   assert.equal(attempts.length, 1);
   loseResponse(new TypeError("network error"));
@@ -821,13 +858,24 @@ test("top-up badge preserves the checkout attempt and Price ID across double cli
   first.unmount();
   const retry = mountPurchaseButton();
   retry.click();
+  clicks["계속하기"]();
   await setImmediate();
-  assert.deepEqual(attempts, [{ attemptId, priceId: price.priceId }, { attemptId, priceId: price.priceId }]);
-  assert.deepEqual(redirects, ["https://checkout.stripe.com/example"]);
   retry.unmount();
+  const resumed = mountPurchaseButton();
+  resumed.click();
+  clicks["계속하기"]();
+  await setImmediate();
+  assert.deepEqual(attempts, Array(3).fill({ attemptId, priceId: price.priceId }));
+  assert.deepEqual(redirects, Array(2).fill("https://checkout.stripe.com/example"));
+  assert.deepEqual(events.map(([name]) => name), ["payment_notice_view", "payment_notice_dismiss",
+    "payment_notice_view", "payment_notice_continue", "payment_notice_view", "payment_notice_continue", "begin_checkout",
+    "payment_notice_view", "payment_notice_continue"]);
+  assert.ok(events.every(([, params]) => params.send_to === "G-MNFFKP03XD"));
+  resumed.unmount();
 });
 
 test("a quote conflict clears the saved attempt without submitting a replacement order", async t => {
+  const clicks = capturePaymentButtons(t);
   const storage = savedCheckout(t, crypto.randomUUID());
   let posts = 0;
   globalThis.fetch = async (url, options) => {
@@ -839,6 +887,7 @@ test("a quote conflict clears the saved attempt without submitting a replacement
   };
   const first = mountPurchaseButton();
   first.click();
+  clicks["계속하기"]();
   await setImmediate();
   assert.equal(storage.size, 0);
   first.unmount();

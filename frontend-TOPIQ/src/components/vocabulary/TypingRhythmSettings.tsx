@@ -1,7 +1,7 @@
 "use client";
 
 import { Settings2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Language } from "@/lib/landing-content";
 import { CONSONANTS, keyLabelForGlyph, LANES, replaceLaneGlyph, VOWELS } from "@/lib/vocabulary/typing-rhythm";
 import styles from "./TypingRhythmSettings.module.css";
@@ -35,27 +35,29 @@ function glyphOption(glyph: string) {
 
 export default function TypingRhythmSettings({ language, glyphs, disabled, onOpen, onSave }: Props) {
   const t = copy[language];
-  const [draft, setDraft] = useState<string[] | null>(null);
+  const [draft, setDraft] = useState(() => [...glyphs]);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const open = draft !== null;
 
-  useEffect(() => {
-    if (open) dialog.current?.showModal();
-  }, [open]);
+  function open() {
+    const element = dialog.current;
+    if (!element || element.open) return;
+    setDraft([...glyphs]);
+    element.showModal();
+    onOpen();
+  }
 
   function dismiss() {
     dialog.current?.close();
-    setDraft(null);
     trigger.current?.focus({ preventScroll: true });
   }
 
   return <>
     <button ref={trigger} type="button" className={styles.trigger} aria-haspopup="dialog" disabled={disabled}
-      onClick={() => { onOpen(); setDraft([...glyphs]); }}>
+      onClick={open}>
       <Settings2 size={16} aria-hidden="true" />{t.title}
     </button>
-    {draft && <dialog ref={dialog} className={styles.dialog} aria-labelledby="rhythm-settings-title"
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby="rhythm-settings-title"
       aria-describedby="rhythm-settings-hint" onCancel={event => { event.preventDefault(); dismiss(); }}>
       <form onSubmit={event => {
         event.preventDefault();
@@ -67,7 +69,10 @@ export default function TypingRhythmSettings({ language, glyphs, disabled, onOpe
         <div className={styles.lanes}>
           {LANES.map((lane, index) => <label key={lane.code}>
             <span>{t.lane} {index + 1}</span>
-            <select value={draft[index]} onChange={event => setDraft(replaceLaneGlyph(draft, index, event.target.value))}>
+            <select value={draft[index]} onChange={event => {
+              const glyph = event.target.value;
+              setDraft(current => replaceLaneGlyph(current, index, glyph));
+            }}>
               <optgroup label={t.consonants}>{CONSONANTS.map(glyphOption)}</optgroup>
               <optgroup label={t.vowels}>{VOWELS.map(glyphOption)}</optgroup>
             </select>
@@ -75,10 +80,10 @@ export default function TypingRhythmSettings({ language, glyphs, disabled, onOpe
         </div>
         <div className={styles.actions}>
           <button className={styles.reset} type="button" onClick={() => setDraft(LANES.map(lane => lane.glyph))}>{t.reset}</button>
-          <button type="button" onClick={dismiss}>{t.cancel}</button>
-          <button className={styles.apply} type="submit">{t.apply}</button>
+          <button className="button vocabulary-secondary" type="button" onClick={dismiss}>{t.cancel}</button>
+          <button className="button button-primary" type="submit">{t.apply}</button>
         </div>
       </form>
-    </dialog>}
+    </dialog>
   </>;
 }
