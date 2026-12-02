@@ -11,7 +11,7 @@
 }
 .topline { justify-content: space-between; gap: 12px; }
 .topline > * { min-height: 36px; gap: 7px; color: #545f75; font-size: 13px; font-weight: 650; }
-.topline a:hover, .topline button:hover { color: #263f9b; }
+.topline > a:hover, .tools > button:hover { color: #263f9b; }
 .topline .tools { gap: 12px; }
 .tools > button { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; }
 

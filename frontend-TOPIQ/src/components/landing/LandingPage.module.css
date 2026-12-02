@@ -52,9 +52,7 @@
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  background:
-    repeating-radial-gradient(ellipse 42% 66% at 28% 96%, transparent 0 24px, #6a8fc733 25px, transparent 26px 38px),
-    radial-gradient(ellipse at 51% 58%, #d6e4fa, transparent 70%);
+  background: radial-gradient(ellipse at 51% 58%, #d6e4fa, transparent 70%);
   mask-image: radial-gradient(ellipse 54% 65% at 50% 56%, #000 32%, transparent 98%);
 }
 .filmPlayer {

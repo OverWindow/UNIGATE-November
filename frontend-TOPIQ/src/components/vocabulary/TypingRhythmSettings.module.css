@@ -61,9 +61,10 @@
   font-weight: 650;
 }
 .actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+.actions > :global(.button) { min-height: 44px; }
 .actions .reset { min-height: 44px; margin-inline-end: auto; color: var(--color-primary); font-size: 14px; font-weight: 600; text-align: start; }
 .actions .reset:hover { text-decoration: underline; text-underline-offset: 3px; }
-.trigger:focus-visible, .dialog :is(select, button):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.trigger:focus-visible, .dialog :is(select, .reset):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
 @media (max-width: 390px) {
   .actions .reset { flex-basis: 100%; }
