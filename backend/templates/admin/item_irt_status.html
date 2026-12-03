@@ -52,7 +52,7 @@
   <div class="irt-status">
     {% url "admin:item_stats_itemstats_changelist" as overview_url %}
     {% if selected_exam %}
-      <a class="irt-link irt-back" href="{{ overview_url }}{% querystring list_filters %}">← 시험지 전체 현황</a>
+      <a class="irt-link irt-back" href="{{ overview_url }}{% querystring list_query %}">← 시험지 전체 현황</a>
       <h2 class="font-semibold text-important">{{ selected_exam.title }} <span class="irt-exam-format">{{ selected_exam.get_exam_format_display }} {{ selected_exam.get_section_display }}</span></h2>
     {% endif %}
 
@@ -70,9 +70,9 @@
         </div>
       </dl>
       <nav class="irt-filters" aria-label="IRT 상태 필터">
-        <a href="{% querystring list_filters exam=selected_exam.pk %}"{% if not selected_status %} aria-current="page"{% endif %}>전체 상태</a>
+        <a href="{% querystring list_query exam=selected_exam.pk %}"{% if not selected_status %} aria-current="page"{% endif %}>전체 상태</a>
         {% for value, label in status_choices.items %}
-          <a href="{% querystring list_filters exam=selected_exam.pk status=value %}"{% if value == selected_status %} aria-current="page"{% endif %}>{{ label }}</a>
+          <a href="{% querystring list_query exam=selected_exam.pk status=value %}"{% if value == selected_status %} aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}
       </nav>
       {% if rows %}
@@ -116,11 +116,11 @@
         </a>
         <a href="{% querystring list_filters coverage='responded' %}"{% if list_filters.coverage == 'responded' %} aria-current="page"{% endif %}>
           <span class="irt-metric-label">응답이 있는 시험지</span>
-          <span class="irt-metric-value">{{ responded_exam_count }}개</span>
+          {% if list_filters.coverage == 'responded' %}<span class="irt-metric-value">{{ page_obj.paginator.count }}개</span>{% endif %}
         </a>
         <a href="{% querystring list_filters coverage='calibrated' %}"{% if list_filters.coverage == 'calibrated' %} aria-current="page"{% endif %}>
           <span class="irt-metric-label">IRT 난이도가 있는 시험지</span>
-          <span class="irt-metric-value{% if calibrated_exam_count %} irt-positive{% endif %}">{{ calibrated_exam_count }}개</span>
+          {% if list_filters.coverage == 'calibrated' %}<span class="irt-metric-value{% if page_obj.paginator.count %} irt-positive{% endif %}">{{ page_obj.paginator.count }}개</span>{% endif %}
         </a>
       </nav>
       <div class="irt-list-filters">
@@ -150,7 +150,7 @@
             {% for entry in overview %}
               <tr>
                 <th scope="row">
-                  <a class="irt-link" href="{% querystring list_filters exam=entry.exam.pk %}">{{ entry.exam.title }}</a>
+                  <a class="irt-link" href="{% querystring list_query exam=entry.exam.pk %}">{{ entry.exam.title }}</a>
                   <span class="irt-exam-format">{{ entry.exam.get_exam_format_display }} {{ entry.exam.get_section_display }}</span>
                 </th>
                 {% if entry.bank_unavailable %}
@@ -163,6 +163,13 @@
             {% endfor %}
           </tbody>
         </table>
+        {% if page_obj.has_other_pages %}
+          <nav class="irt-filters" aria-label="시험지 목록 페이지">
+            {% if page_obj.has_previous %}<a rel="prev" href="{% querystring list_filters page=page_obj.previous_page_number %}">이전</a>{% endif %}
+            <span aria-current="page">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 페이지</span>
+            {% if page_obj.has_next %}<a rel="next" href="{% querystring list_filters page=page_obj.next_page_number %}">다음</a>{% endif %}
+          </nav>
+        {% endif %}
       {% elif list_filters %}
         <p>선택한 조건에 해당하는 시험지가 없습니다.</p>
       {% else %}

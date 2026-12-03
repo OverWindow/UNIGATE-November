@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db import DatabaseError, transaction
 from django.http import Http404, HttpResponseNotAllowed, QueryDict
 from django.shortcuts import get_object_or_404
@@ -26,6 +27,7 @@ STATUS_LABELS = {
 FORMAT_LABELS = dict(Exam._meta.get_field("exam_format").choices)
 SECTION_LABELS = dict(Exam._meta.get_field("section").choices)
 COVERAGE_COUNTS = {"responded": "responded_count", "calibrated": "calibrated_count"}
+EXAMS_PER_PAGE = 5
 # Seeded estimates use this cutoff until live responses are first aggregated.
 EMPTY_LIVE_CUTOFF = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
@@ -91,20 +93,29 @@ def _list_filters(query):
     return filters
 
 
-def _exam_overview(filters):
+def _exam_overview(filters, page_number):
     exams = Exam.objects.order_by("exam_format", "section", "display_order", "pk")
     if "format" in filters:
         exams = exams.filter(exam_format=filters["format"])
     if "section" in filters:
         exams = exams.filter(section=filters["section"])
 
-    reports = sorted(_exam_reports(exams), key=lambda report: report["calibrated_count"] == 0)
     count_field = COVERAGE_COUNTS.get(filters.get("coverage"))
+    if count_field:
+        # Coverage depends on current item versions across all matching exams.
+        matching = sorted(
+            (report for report in _exam_reports(exams) if report[count_field] > 0),
+            key=lambda report: report["calibrated_count"] == 0,
+        )
+        page = Paginator(matching, EXAMS_PER_PAGE).get_page(page_number)
+        overview = page.object_list
+        exam_count = exams.count()
+    else:
+        page = Paginator(exams, EXAMS_PER_PAGE).get_page(page_number)
+        overview = list(_exam_reports(page.object_list))
+        exam_count = page.paginator.count
     return {
-        "overview": [report for report in reports if report[count_field] > 0] if count_field else reports,
-        "exam_count": len(reports),
-        "responded_exam_count": sum(report["responded_count"] > 0 for report in reports),
-        "calibrated_exam_count": sum(report["calibrated_count"] > 0 for report in reports),
+        "overview": overview, "page_obj": page, "exam_count": exam_count,
         "format_choices": FORMAT_LABELS.items(), "section_choices": SECTION_LABELS.items(),
     }
 
@@ -133,6 +144,10 @@ class ItemStatsAdmin(ModelAdmin):
             return HttpResponseNotAllowed(["GET", "HEAD"])
 
         list_filters = _list_filters(request.GET)
+        try:
+            page_number = max(1, int(request.GET.get("page", 1)))
+        except ValueError:
+            page_number = 1
         exam_id = request.GET.get("exam")
         if exam_id:
             try:
@@ -149,11 +164,15 @@ class ItemStatsAdmin(ModelAdmin):
                 "rows": [row for row in report["rows"] if not selected_status or row["status"] == selected_status],
             }
         else:
-            context = _exam_overview(list_filters)
+            context = _exam_overview(list_filters, page_number)
+            page_number = context["page_obj"].number
 
+        list_query = list_filters.copy()
+        if page_number > 1:
+            list_query["page"] = str(page_number)
         request.current_app = self.admin_site.name
         title = "문항 IRT 현황"
         return TemplateResponse(request, "admin/item_irt_status.html", {
             **self.admin_site.each_context(request), **(extra_context or {}),
-            "title": title, "content_title": title, "list_filters": list_filters, **context,
+            "title": title, "content_title": title, "list_filters": list_filters, "list_query": list_query, **context,
         })

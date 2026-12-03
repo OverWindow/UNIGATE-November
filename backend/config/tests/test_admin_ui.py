@@ -341,7 +341,7 @@ class AdminItemStatsTests(TestCase):
         self.fail(f"Missing link: {label}")
 
     @patch("item_stats.admin.load_set")
-    def test_combined_filters_scope_bank_reads_and_keep_coverage_totals(self, load_set):
+    def test_combined_filters_scope_bank_reads_and_count_the_selected_coverage(self, load_set):
         seed_only = Exam.objects.create(source_set_id=uuid4(), title="과거 추정값", section="reading", display_order=2)
         Exam.objects.create(source_set_id=uuid4(), title="PBT 듣기", section="listening", display_order=1)
         Exam.objects.create(
@@ -362,8 +362,7 @@ class AdminItemStatsTests(TestCase):
                 self.assertCountEqual([call.args[0] for call in load_set.call_args_list], forms.keys())
                 self.assertCountEqual([row["exam"] for row in page.context["overview"]], exams)
                 self.assertEqual(page.context["exam_count"], 2)
-                self.assertEqual(page.context["responded_exam_count"], 1)
-                self.assertEqual(page.context["calibrated_exam_count"], 1)
+                self.assertEqual(page.context["page_obj"].paginator.count, len(exams))
 
         load_set.side_effect = None
         load_set.return_value = []
@@ -372,19 +371,67 @@ class AdminItemStatsTests(TestCase):
         self.assertEqual(len(page.context["overview"]), 5)
 
     @patch("item_stats.admin.load_set")
-    def test_detail_status_and_back_links_preserve_only_recognized_overview_filters(self, load_set):
+    def test_overview_pages_only_load_their_own_sets_in_stable_order(self, load_set):
         load_set.return_value = self.questions
+        reading = [
+            Exam.objects.create(
+                source_set_id=uuid4(), title=f"읽기 {number}회", section="reading", display_order=number // 2,
+            )
+            for number in range(2, 8)
+        ]
+        reading = sorted([self.exam, *reading], key=lambda exam: (exam.display_order, exam.pk))
+        ordered = [self.other, *reading]
+        for query, expected_number, exams in [
+            ({}, 1, ordered), ({"page": "invalid"}, 1, ordered), ({"page": 2}, 2, ordered),
+            ({"page": 999}, 2, ordered), ({"format": "pbt", "section": "reading", "page": 2}, 2, reading),
+        ]:
+            with self.subTest(query=query):
+                load_set.reset_mock()
+                page = self.client.get(self.url, query)
+                self.assertEqual(page.context["exam_count"], len(exams))
+                self.assertEqual(page.context["page_obj"].number, expected_number)
+                expected = exams[(expected_number - 1) * 5:expected_number * 5]
+                self.assertEqual([row["exam"] for row in page.context["overview"]], expected)
+                self.assertEqual([call.args[0] for call in load_set.call_args_list],
+                                 [exam.source_set_id for exam in expected])
+
+    @patch("item_stats.admin.load_set")
+    def test_filtered_page_links_preserve_detail_position_and_reset_on_filter_change(self, load_set):
+        calibrated = [
+            Exam.objects.create(
+                source_set_id=uuid4(), title=f"읽기 {number}회", section="reading", display_order=number,
+            )
+            for number in range(2, 8)
+        ]
+        last_exam = calibrated[-1]
+        load_set.side_effect = lambda set_id, section, exam_format: (
+            [self.questions[1]] if set_id == self.exam.source_set_id else self.questions
+        )
         filters = {"format": "pbt", "section": "reading", "coverage": "calibrated"}
         start = self.client.get(self.url, {"unused": "irrelevant"})
         paper = self.follow_irt_link(start, "PBT", {"format": "pbt"})
         reading = self.follow_irt_link(paper, "읽기", {"format": "pbt", "section": "reading"})
         overview = self.follow_irt_link(reading, "IRT 난이도가 있는 시험지", filters)
-        detail_query = {**filters, "exam": str(self.exam.pk)}
-        detail = self.follow_irt_link(overview, self.exam.title, detail_query)
+        self.assertEqual(overview.context["exam_count"], 7)
+        self.assertEqual(overview.context["page_obj"].paginator.count, 6)
+        self.assertEqual(len(overview.context["overview"]), 5)
+        self.assertRegex(" ".join(strip_tags(overview.content.decode()).split()), r"IRT 난이도가 있는 시험지\s*6개")
+        page_two = {**filters, "page": 2}
+        second = self.follow_irt_link(overview, "다음", page_two)
+        self.assertEqual([row["exam"] for row in second.context["overview"]], [last_exam])
+        previous = self.follow_irt_link(second, "이전", {**filters, "page": 1})
+        self.assertEqual(previous.context["page_obj"].number, 1)
+        detail_query = {**page_two, "exam": str(last_exam.pk)}
+        detail = self.follow_irt_link(second, last_exam.title, detail_query)
         filtered_detail = self.follow_irt_link(detail, "미추정", {**detail_query, "status": "unestimated"})
         self.assertEqual([row["position"] for row in filtered_detail.context["rows"]], [2])
-        returned = self.follow_irt_link(filtered_detail, "← 시험지 전체 현황", filters)
-        self.assertEqual([row["exam"] for row in returned.context["overview"]], [self.exam])
+        returned = self.follow_irt_link(filtered_detail, "← 시험지 전체 현황", page_two)
+        self.assertEqual([row["exam"] for row in returned.context["overview"]], [last_exam])
+        for label, changed in [("응답이 있는 시험지", {"coverage": "responded"}),
+                               ("IBT", {"format": "ibt"}), ("듣기", {"section": "listening"})]:
+            with self.subTest(filter=label):
+                reset = self.follow_irt_link(returned, label, {**filters, **changed})
+                self.assertEqual(reset.context["page_obj"].number, 1)
 
     @patch("item_stats.admin.load_set")
     def test_empty_filtered_overview_can_reset_to_all_exams(self, load_set):
@@ -393,7 +440,7 @@ class AdminItemStatsTests(TestCase):
         load_set.assert_called_once_with(self.other.source_set_id, self.other.section, self.other.exam_format)
         self.assertFalse(page.context["overview"])
         self.assertEqual(page.context["exam_count"], 1)
-        self.assertEqual(page.context["responded_exam_count"], 1)
+        self.assertEqual(page.context["page_obj"].paginator.count, 0)
         reset_page = self.follow_irt_link(page, "필터 초기화", {})
         self.assertCountEqual([row["exam"] for row in reset_page.context["overview"]], [self.exam, self.other])
 
@@ -422,10 +469,10 @@ class AdminItemStatsTests(TestCase):
         self.assertEqual(load_set.call_count, 5)
         context = page.context
         self.assertEqual(context["exam_count"], 5)
-        self.assertEqual(context["responded_exam_count"], 1)
-        self.assertEqual(context["calibrated_exam_count"], 2)
+        text = " ".join(strip_tags(page.content.decode()).split())
+        self.assertNotRegex(text, r"(?:응답이 있는 시험지|IRT 난이도가 있는 시험지)\s*\d+개")
         overview = context["overview"]
-        self.assertCountEqual([row["exam"] for row in overview[:2]], [self.exam, seed_only])
+        self.assertEqual([row["exam"] for row in overview], [self.other, self.exam, live_zero, seed_only, unavailable])
         by_exam = {row["exam"]: row for row in overview}
         self.assertTrue(by_exam[unavailable]["bank_unavailable"])
         self.assertContains(page, "확인 불가")
