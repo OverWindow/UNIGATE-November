@@ -212,11 +212,9 @@ class ExampleAPITests(TransactionTestCase):
         self.assertEqual(self.client.get(path).json()["words"][0]["exampleKorean"], SENTENCE)
         questions = self.client.get(path + "questions/").json()["questions"]
         self.assertEqual(len(questions), 1)
-        result = self.client.post(path + f"questions/{self.question.pk}/check/", {
-            "selectedOption": 1, "version": questions[0]["version"],
-        }, content_type="application/json")
+        result = self.client.get(path + f"questions/{self.question.pk}/check/", {"version": questions[0]["version"]})
         self.assertEqual(result.status_code, 200)
-        self.assertTrue(result.json()["isCorrect"])
+        self.assertEqual(result.json()["correctAnswer"], 1)
 
     def test_dictionary_failure_does_not_affect_study_or_quiz(self):
         with patch("vocabulary.dictionary.lookup_candidate", side_effect=DatabaseError("private")):

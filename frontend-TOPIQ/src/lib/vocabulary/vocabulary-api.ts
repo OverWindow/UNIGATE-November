@@ -26,7 +26,7 @@ export interface VocabularyQuiz {
   id: string; level: number; number: number; wordCount: number; catalogPage: number; questions: VocabularyQuestion[];
 }
 export interface VocabularyAnswer {
-  isCorrect: boolean; correctAnswer: number; explanation: string;
+  correctAnswer: number; explanation: string;
   word: { korean: string; meanings: Record<MeaningLanguage, string> };
 }
 
@@ -34,38 +34,24 @@ export class VocabularyError extends Error {
   constructor(public code: string, public status = 0) { super(code); }
 }
 
-export async function vocabularyRequest<T>(path: string, signal?: AbortSignal, body?: unknown): Promise<T> {
+export async function vocabularyRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
   signal?.throwIfAborted();
   const controller = new AbortController();
   const abort = () => controller.abort(signal?.reason);
   signal?.addEventListener("abort", abort, { once: true });
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
-    async function send(url: string, options: RequestInit): Promise<unknown> {
-      const response = await fetch(url, {
-        ...options, credentials: "same-origin", cache: "no-store", signal: controller.signal,
-      });
-      let data;
-      try { data = await response.json(); }
-      catch (error) {
-        if (controller.signal.aborted) throw error;
-        throw new VocabularyError("server_error", response.status);
-      }
-      if (!response.ok) throw new VocabularyError(typeof data?.error === "string" ? data.error : "server_error", response.status);
-      return data;
+    const response = await fetch(`/api/vocabulary/${path}`, {
+      method: "GET", credentials: "same-origin", cache: "no-store", signal: controller.signal,
+    });
+    let data;
+    try { data = await response.json(); }
+    catch (error) {
+      if (controller.signal.aborted) throw error;
+      throw new VocabularyError("server_error", response.status);
     }
-    const headers: Record<string, string> = {};
-    if (body !== undefined) {
-      const csrf = await send("/api/csrf/", { method: "GET" }) as { csrfToken?: unknown };
-      if (!csrf || typeof csrf.csrfToken !== "string" || !csrf.csrfToken) throw new VocabularyError("server_error");
-      headers["Content-Type"] = "application/json";
-      headers["X-CSRFToken"] = csrf.csrfToken;
-    }
-    controller.signal.throwIfAborted();
-    return await send(`/api/vocabulary/${path}`, {
-      method: body === undefined ? "GET" : "POST", headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }) as T;
+    if (!response.ok) throw new VocabularyError(typeof data?.error === "string" ? data.error : "server_error", response.status);
+    return data as T;
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof VocabularyError) throw error;
@@ -74,6 +60,11 @@ export async function vocabularyRequest<T>(path: string, signal?: AbortSignal, b
     clearTimeout(timer);
     signal?.removeEventListener("abort", abort);
   }
+}
+
+export function getVocabularyAnswer(setId: string, question: VocabularyQuestion, signal: AbortSignal) {
+  const params = new URLSearchParams({ version: question.version });
+  return vocabularyRequest<VocabularyAnswer>(`sets/${setId}/questions/${question.id}/check/?${params}`, signal);
 }
 
 export function catalogSelection(params: Pick<URLSearchParams, "get">) {

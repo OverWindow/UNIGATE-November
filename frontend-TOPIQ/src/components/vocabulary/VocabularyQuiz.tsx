@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/app/providers";
-import { VocabularyError, vocabularyRequest, type MeaningLanguage, type VocabularyAnswer,
+import { getVocabularyAnswer, VocabularyError, vocabularyRequest, type MeaningLanguage, type VocabularyAnswer,
   type VocabularyQuestion, type VocabularyQuiz as QuizData } from "@/lib/vocabulary/vocabulary-api";
 import { vocabularyContent } from "@/lib/vocabulary/vocabulary-content";
 import { localizedPath } from "@/lib/locale-path";
@@ -57,6 +57,7 @@ export default function VocabularyQuiz({ id }: { id: string }) {
   }, [answer]);
 
   const question = questions[index];
+  const isCorrect = selected === answer?.correctAnswer;
   const finished = questions.length > 0 && index === questions.length;
   const changed = checkError instanceof VocabularyError && [404, 409].includes(checkError.status);
 
@@ -66,11 +67,10 @@ export default function VocabularyQuiz({ id }: { id: string }) {
     submission.current = controller;
     setChecking(true); setCheckError(null);
     try {
-      const result = await vocabularyRequest<VocabularyAnswer>(`sets/${id}/questions/${question.id}/check/`,
-        controller.signal, { selectedOption: selected, version: question.version });
+      const result = await getVocabularyAnswer(id, question, controller.signal);
       if (controller.signal.aborted) return;
       setAnswer(result);
-      if (!result.isCorrect) setWrong(previous => [...previous, question]);
+      if (selected !== result.correctAnswer) setWrong(previous => [...previous, question]);
     } catch (cause) {
       if (!controller.signal.aborted) setCheckError(cause);
     } finally {
@@ -136,8 +136,8 @@ export default function VocabularyQuiz({ id }: { id: string }) {
             {changed && <button type="button" className="button vocabulary-secondary" onClick={() => setRevision(value => value + 1)}>{t.quizRestart}</button>}
           </div>}
           <div aria-live="polite">
-            {answer && <section ref={feedback} tabIndex={-1} aria-labelledby="quiz-correct-answer quiz-explanation" className={`vocabulary-quiz-feedback${answer.isCorrect ? " is-correct" : ""}`}>
-              {answer.isCorrect && <h3>{t.correct}</h3>}
+            {answer && <section ref={feedback} tabIndex={-1} aria-labelledby="quiz-correct-answer quiz-explanation" className={`vocabulary-quiz-feedback${isCorrect ? " is-correct" : ""}`}>
+              {isCorrect && <h3>{t.correct}</h3>}
               <div className="vocabulary-quiz-answer-details">
                 <div><h4 id="quiz-correct-answer">{t.correctAnswer}</h4><p lang="ko">{answer.correctAnswer}. {question.choices[answer.correctAnswer - 1]}</p></div>
                 <div><h4 id="quiz-explanation">{t.explanation}</h4><p lang="ko">{answer.explanation}</p></div>

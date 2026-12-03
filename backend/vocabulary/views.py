@@ -1,16 +1,14 @@
-import json
 import random
 from functools import wraps
 
 from django.core.paginator import EmptyPage, Paginator
-from django.core.exceptions import RequestDataTooBig
 from django.db import DatabaseError
-from django.db.models import Count
+from django.db.models import Count, Exists, OuterRef
 from django.http import JsonResponse
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET
 
 from accounts.plans import has_active_plan
-from question_bank.models import VocabularyQuestion
+from question_bank.models import Vocabulary, VocabularyQuestion
 from .models import VocabularySet
 from .services import (LEVELS, PAGE_SIZE, VocabularyUnavailable, audio_url, quiz_word_ids,
                        set_summary, source_words, validate_question, word_meanings)
@@ -127,40 +125,35 @@ def questions(request, set_id):
     })
 
 
-@require_POST
+@require_GET
 @available
 def check_answer(request, set_id, question_id):
-    if request.content_type != "application/json":
-        return response({"error": "invalid_answer"}, 400)
-    try:
-        if len(request.body) > 2048:
-            return response({"error": "invalid_answer"}, 400)
-        data = json.loads(request.body)
-    except (ValueError, UnicodeDecodeError, RequestDataTooBig):
-        return response({"error": "invalid_answer"}, 400)
-    if (not isinstance(data, dict) or type(data.get("selectedOption")) is not int
-            or not 1 <= data["selectedOption"] <= 4 or not isinstance(data.get("version"), str)):
-        return response({"error": "invalid_answer"}, 400)
+    versions = request.GET.getlist("version")
+    if set(request.GET) != {"version"} or len(versions) != 1 or not versions[0]:
+        return response({"error": "invalid_parameters"}, 400)
     if max(set_id, question_id) > 9223372036854775807:
         return response({"error": "not_found"}, 404)
-    group = VocabularySet.objects.prefetch_related("items").filter(pk=set_id).first()
+    group = VocabularySet.objects.filter(pk=set_id).first()
     if group is None:
         return response({"error": "not_found"}, 404)
     if not can_access_set(request.user, group):
         return response({"error": "plus_required"}, 403)
-    words = source_words([group], include_details=True)
+    membership = group.items.filter(vocabulary_id=OuterRef("vocabulary_id"))
     question = VocabularyQuestion.objects.filter(
-        pk=question_id, vocabulary_id__in=words, question_type="sentence_blank",
+        Exists(membership), pk=question_id, question_type="sentence_blank",
     ).only("question_id", "vocabulary_id", "instruction", "stem", "choices",
            "correct_answer", "explanation", "updated_at").first()
     if question is None:
         return response({"error": "not_found"}, 404)
-    if data["version"] != question.updated_at.isoformat():
+    if versions[0] != question.updated_at.isoformat():
         return response({"error": "question_changed"}, 409)
     validate_question(question)
-    word = words[question.vocabulary_id]
+    word = Vocabulary.objects.filter(pk=question.vocabulary_id, topik_level=group.topik_level).only(
+        "korean", "english", "vietnamese", "japanese", "chinese_simplified", "indonesian",
+    ).first()
+    if word is None:
+        raise VocabularyUnavailable
     return response({
-        "isCorrect": data["selectedOption"] == question.correct_answer,
         "correctAnswer": question.correct_answer, "explanation": question.explanation,
         "word": {"korean": word.korean, "meanings": word_meanings(word)},
     })

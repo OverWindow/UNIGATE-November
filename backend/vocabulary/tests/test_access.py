@@ -25,11 +25,11 @@ class VocabularyAccessTests(SimpleTestCase):
 
     @patch('vocabulary.views.VocabularySet')
     def test_direct_detail_quiz_and_answer_requests_are_denied(self, sets):
-        sets.objects.prefetch_related.return_value.filter.return_value.first.return_value = SimpleNamespace(set_number=4)
+        sets.objects.prefetch_related.return_value = sets.objects
+        sets.objects.filter.return_value.first.return_value = SimpleNamespace(set_number=4)
         factory = RequestFactory()
         for view in (views.detail, views.questions, views.check_answer):
-            request = (factory.post('/', {'selectedOption': 1, 'version': 'test'}, content_type='application/json')
-                       if view == views.check_answer else factory.get('/'))
+            request = factory.get('/', {'version': 'test'} if view == views.check_answer else {})
             request.user = SimpleNamespace(is_authenticated=False)
             args = (1, 1) if view == views.check_answer else (1,)
             result = view(request, *args)
