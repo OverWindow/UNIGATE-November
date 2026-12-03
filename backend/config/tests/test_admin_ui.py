@@ -1,16 +1,22 @@
+import re
 from datetime import datetime, timedelta, timezone
+from html import unescape
 from unittest.mock import patch
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urljoin, urlsplit
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.db import connection
 from django.test import TestCase, override_settings
-from django.urls import reverse
-from django.utils.html import escape
+from django.test.utils import CaptureQueriesContext
+from django.urls import NoReverseMatch, reverse
+from django.utils.html import escape, strip_tags
 
 from accounts.models import RateLimit
+from item_stats.models import ItemStats
+from pbt.bank import BankNotReady
 from pbt.models import Attempt, Exam, ExamAttemptFeedback
 from writing.models import Evaluation
 
@@ -89,6 +95,7 @@ class AdminUiTests(TestCase):
             ("auth", "view_user", "회원·크레딧", "auth_user_changelist"),
             ("pbt", "add_exam", "시험·피드백", "pbt_exam_add"),
             ("pbt", "view_attemptitem", "시험·피드백", "pbt_attemptitem_changelist"),
+            ("item_stats", "view_itemstats", "시험·피드백", "item_stats_itemstats_changelist"),
             ("surveys", "view_surveyresponse", "신청·설문", "surveys_surveyresponse_changelist"),
         )
         for app, codename, heading, route in cases:
@@ -288,6 +295,224 @@ class AdminDashboardTests(TestCase):
         self.assertEqual([entry["count"] for entry in response.context["response_week"]], [1, 0, 0, 0, 0, 0, 3])
         self.assertEqual(response.context["stored_counts"], [{"label": label, "value": 7}])
         self.assertNotContains(response, "인증 시도 제한 기록")
+
+
+class AdminItemStatsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.viewer = get_user_model().objects.create_user(username="irt-viewer", is_staff=True)
+        cls.viewer.user_permissions.add(Permission.objects.get(codename="view_itemstats"))
+        cls.exam = Exam.objects.create(
+            source_set_id=uuid4(), title="읽기 1회", section="reading", display_order=1,
+        )
+        cls.other = Exam.objects.create(
+            source_set_id=uuid4(), title="듣기 2회", section="listening", exam_format="ibt", display_order=2,
+        )
+        cls.questions = [
+            {"position": i, "source_item_id": uuid4(), "snapshot": {"_itemVersion": "current", "prompt": f"문항 {i}"}}
+            for i in range(1, 7)
+        ]
+        cls.cutoff = datetime(2026, 12, 3, 2, tzinfo=ZoneInfo("Asia/Seoul"))
+        cls.fit_time = cls.cutoff - timedelta(days=1)
+        fit = {"irt_model": "1PL", "irt_response_count": 12, "irt_calibrated_at": cls.fit_time}
+        # The sixth bank item has never had a statistics row.
+        for question, fields in zip(cls.questions, [
+            {"irt_difficulty": 0, "correct_rate": 50, "response_count": 30, **fit},
+            {"correct_rate": 0, "response_count": 3},
+            {"response_count": 0},
+            {"item_version": "previous", "irt_difficulty": 5.25, **fit},
+            {"stats_as_of": datetime(1970, 1, 1, tzinfo=timezone.utc), "irt_difficulty": 1.25, **fit},
+        ]):
+            values = {"item_version": "current", "stats_as_of": cls.cutoff, **fields}
+            ItemStats.objects.create(pk=question["source_item_id"], **values)
+
+    def setUp(self):
+        self.client.force_login(self.viewer)
+        self.url = reverse("admin:item_stats_itemstats_changelist")
+
+    def follow_irt_link(self, page, label, expected_query):
+        for href, body in re.findall(r'<a\b[^>]*\bhref="([^"]*)"[^>]*>(.*?)</a>', page.content.decode(), re.S):
+            link_text = " ".join(strip_tags(body).split())
+            if link_text == label or link_text.startswith(label + " "):
+                url = urljoin(self.url, unescape(href))
+                expected = f"{self.url}?{urlencode(expected_query)}" if expected_query else self.url
+                self.assertURLEqual(url, expected)
+                return self.client.get(url)
+        self.fail(f"Missing link: {label}")
+
+    @patch("item_stats.admin.load_set")
+    def test_combined_filters_scope_bank_reads_and_keep_coverage_totals(self, load_set):
+        seed_only = Exam.objects.create(source_set_id=uuid4(), title="과거 추정값", section="reading", display_order=2)
+        Exam.objects.create(source_set_id=uuid4(), title="PBT 듣기", section="listening", display_order=1)
+        Exam.objects.create(
+            source_set_id=uuid4(), title="IBT 읽기", exam_format="ibt", section="reading", display_order=1,
+        )
+        forms = {
+            self.exam.source_set_id: [self.questions[1]],
+            seed_only.source_set_id: [self.questions[4]],
+        }
+        load_set.side_effect = lambda set_id, section, exam_format: forms[set_id]
+        filters = {"format": "pbt", "section": "reading"}
+        for coverage, exams in [
+            ("responded", [self.exam]), ("calibrated", [seed_only]), ("unknown", [self.exam, seed_only]),
+        ]:
+            with self.subTest(coverage=coverage):
+                load_set.reset_mock()
+                page = self.client.get(self.url, {**filters, "coverage": coverage})
+                self.assertCountEqual([call.args[0] for call in load_set.call_args_list], forms.keys())
+                self.assertCountEqual([row["exam"] for row in page.context["overview"]], exams)
+                self.assertEqual(page.context["exam_count"], 2)
+                self.assertEqual(page.context["responded_exam_count"], 1)
+                self.assertEqual(page.context["calibrated_exam_count"], 1)
+
+        load_set.side_effect = None
+        load_set.return_value = []
+        page = self.client.get(self.url, {"format": "paper", "section": "writing"})
+        self.assertEqual(page.context["exam_count"], 5)
+        self.assertEqual(len(page.context["overview"]), 5)
+
+    @patch("item_stats.admin.load_set")
+    def test_detail_status_and_back_links_preserve_only_recognized_overview_filters(self, load_set):
+        load_set.return_value = self.questions
+        filters = {"format": "pbt", "section": "reading", "coverage": "calibrated"}
+        start = self.client.get(self.url, {"unused": "irrelevant"})
+        paper = self.follow_irt_link(start, "PBT", {"format": "pbt"})
+        reading = self.follow_irt_link(paper, "읽기", {"format": "pbt", "section": "reading"})
+        overview = self.follow_irt_link(reading, "IRT 난이도가 있는 시험지", filters)
+        detail_query = {**filters, "exam": str(self.exam.pk)}
+        detail = self.follow_irt_link(overview, self.exam.title, detail_query)
+        filtered_detail = self.follow_irt_link(detail, "미추정", {**detail_query, "status": "unestimated"})
+        self.assertEqual([row["position"] for row in filtered_detail.context["rows"]], [2])
+        returned = self.follow_irt_link(filtered_detail, "← 시험지 전체 현황", filters)
+        self.assertEqual([row["exam"] for row in returned.context["overview"]], [self.exam])
+
+    @patch("item_stats.admin.load_set")
+    def test_empty_filtered_overview_can_reset_to_all_exams(self, load_set):
+        load_set.return_value = [self.questions[1]]
+        page = self.client.get(self.url, {"format": "ibt", "section": "listening", "coverage": "calibrated"})
+        load_set.assert_called_once_with(self.other.source_set_id, self.other.section, self.other.exam_format)
+        self.assertFalse(page.context["overview"])
+        self.assertEqual(page.context["exam_count"], 1)
+        self.assertEqual(page.context["responded_exam_count"], 1)
+        reset_page = self.follow_irt_link(page, "필터 초기화", {})
+        self.assertCountEqual([row["exam"] for row in reset_page.context["overview"]], [self.exam, self.other])
+
+    @patch("item_stats.admin.load_set")
+    def test_overview_counts_current_items_once_and_links_to_matching_detail(self, load_set):
+        live_zero, seed_only, unavailable = [
+            Exam.objects.create(source_set_id=uuid4(), title=title, section="reading", display_order=index)
+            for index, title in enumerate(["집계된 무응답", "과거 추정만 있음", "원본 미확인"], start=3)
+        ]
+        forms = {
+            self.exam.source_set_id: self.questions[:2],
+            self.other.source_set_id: [self.questions[3], self.questions[5]],  # stale or missing
+            live_zero.source_set_id: [self.questions[2]],
+            seed_only.source_set_id: [self.questions[4]],
+        }
+
+        def load_form(set_id, section, exam_format):
+            if set_id == unavailable.source_set_id:
+                raise BankNotReady("set_unavailable")
+            return forms[set_id]
+
+        load_set.side_effect = load_form
+        with CaptureQueriesContext(connection) as queries:
+            page = self.client.get(self.url)
+        self.assertEqual(sum('from "item_stats"' in query["sql"].lower() for query in queries), 1)
+        self.assertEqual(load_set.call_count, 5)
+        context = page.context
+        self.assertEqual(context["exam_count"], 5)
+        self.assertEqual(context["responded_exam_count"], 1)
+        self.assertEqual(context["calibrated_exam_count"], 2)
+        overview = context["overview"]
+        self.assertCountEqual([row["exam"] for row in overview[:2]], [self.exam, seed_only])
+        by_exam = {row["exam"]: row for row in overview}
+        self.assertTrue(by_exam[unavailable]["bank_unavailable"])
+        self.assertContains(page, "확인 불가")
+        self.assertContains(page, "집계 전")
+        for exam, total, responded, calibrated, live, stats in [
+            (self.exam, 2, 2, 1, True, True),
+            (self.other, 2, 0, 0, False, False),
+            (live_zero, 1, 0, 0, True, True),
+            (seed_only, 1, 0, 1, False, True),
+        ]:
+            with self.subTest(exam=exam.title):
+                row = by_exam[exam]
+                self.assertFalse(row["bank_unavailable"])
+                self.assertEqual((row["total_count"], row["responded_count"], row["calibrated_count"]),
+                                 (total, responded, calibrated))
+                self.assertEqual((row["has_live_stats"], row["has_stats"]), (live, stats))
+                self.assertContains(page, f'href="?exam={exam.pk}"')
+        self.assertNotRegex(page.content.decode(), r'<select\b[^>]*\bname="exam"')
+        self.assertNotRegex(page.content.decode(), r'<select\b[^>]*\bname="status"')
+        load_set.reset_mock()
+        detail = self.client.get(self.url, {"exam": self.exam.pk})
+        load_set.assert_called_once_with(self.exam.source_set_id, self.exam.section, self.exam.exam_format)
+        summary = by_exam[self.exam]
+        self.assertEqual(detail.context["total_count"], summary["total_count"])
+        self.assertEqual(detail.context["responded_count"], summary["responded_count"])
+        self.assertEqual(detail.context["calibrated_count"], summary["calibrated_count"])
+
+    @patch("item_stats.admin.load_set")
+    def test_lists_version_matched_stats_in_one_query_and_preserves_zero_values(self, load_set):
+        load_set.return_value = self.questions
+        with CaptureQueriesContext(connection) as queries:
+            page = self.client.get(self.url, {"exam": self.exam.pk})
+        load_set.assert_called_once_with(self.exam.source_set_id, self.exam.section, self.exam.exam_format)
+        self.assertEqual(sum('from "item_stats"' in query["sql"].lower() for query in queries), 1)
+        rows = page.context["rows"]
+        self.assertEqual([(row["position"], row["status_label"]) for row in rows], [
+            (1, "추정값 있음"), (2, "미추정"), (3, "응답 없음"), (4, "현 버전 미집계"),
+            (5, "추정값 있음"), (6, "현 버전 미집계"),
+        ])
+        self.assertEqual(rows[0]["stats"]["irtDifficulty"], 0)
+        self.assertEqual(rows[0]["stats"]["irtResponseCount"], 12)
+        self.assertEqual(rows[0]["stats"]["responseCount"], 30)
+        self.assertEqual(rows[0]["calibrated_at"], self.fit_time)
+        self.assertEqual(rows[0]["live_as_of"], self.cutoff)
+        self.assertEqual(rows[1]["stats"]["correctRate"], 0)
+        self.assertIsNone(rows[3]["stats"])
+        self.assertIsNone(rows[4]["live_as_of"])
+        self.assertContains(page, "<td>0.00</td>", html=True)
+        self.assertContains(page, "<td>0%</td>", html=True)
+        self.assertContains(page, "2026-12-03 02:00")
+        self.assertContains(page, "2026-12-02 02:00")
+        self.assertContains(page, "집계 전")
+        self.assertNotContains(page, "1970-01-01")
+        self.assertNotContains(page, "5.25")
+
+    @patch("item_stats.admin.load_set")
+    def test_status_filter_preserves_exam_totals_and_loads_only_the_selected_set(self, load_set):
+        load_set.return_value = self.questions
+        for status, expected in [
+            ("calibrated", [1, 5]), ("unestimated", [2]), ("no_responses", [3]), ("pending", [4, 6]),
+        ]:
+            with self.subTest(status=status):
+                page = self.client.get(self.url, {"exam": self.exam.pk, "status": status})
+                self.assertEqual([row["position"] for row in page.context["rows"]], expected)
+                self.assertEqual((page.context["calibrated_count"], page.context["total_count"]), (2, 6))
+        load_set.reset_mock()
+        load_set.side_effect = BankNotReady("set_unavailable")
+        page = self.client.get(self.url, {"exam": self.other.pk})
+        load_set.assert_called_once_with(self.other.source_set_id, self.other.section, self.other.exam_format)
+        self.assertTrue(page.context["bank_unavailable"])
+        self.assertFalse(page.context["rows"])
+
+    def test_requires_view_permission_and_exposes_no_write_endpoints(self):
+        staff = get_user_model().objects.create_user(username="irt-no-view", is_staff=True)
+        staff.user_permissions.add(Permission.objects.get(codename="change_itemstats"))
+        self.client.force_login(staff)
+        with patch("item_stats.admin.load_set") as load_set:
+            self.assertEqual(self.client.get(self.url, {"exam": self.exam.pk}).status_code, 403)
+            load_set.assert_not_called()
+        self.client.force_login(get_user_model().objects.create_superuser(username="irt-admin"))
+        with patch("item_stats.admin.load_set", return_value=[]):
+            self.assertEqual(self.client.head(self.url).status_code, 200)
+        self.assertEqual(self.client.post(self.url, {"action": "delete_selected"}).status_code, 405)
+        for action, args in [("add", []), ("change", [self.questions[0]["source_item_id"]]),
+                             ("delete", [self.questions[0]["source_item_id"]])]:
+            with self.subTest(action=action), self.assertRaises(NoReverseMatch):
+                reverse(f"admin:item_stats_itemstats_{action}", args=args)
 
 
 class AdminAttemptItemTests(TestCase):

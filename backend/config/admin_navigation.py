@@ -27,6 +27,7 @@ MENU_GROUPS = {
     ],
     "시험·피드백": [
         ("pbt.exam", "모의고사", "quiz"),
+        ("item_stats.itemstats", "문항 IRT 현황", "analytics"),
         ("pbt.attemptitem", "문항별 응답 기록", "list_alt"),
         ("pbt.examattemptfeedback", "시험 피드백", "rate_review"),
     ],

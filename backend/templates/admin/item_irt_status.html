@@ -1,0 +1,173 @@
+{% extends "admin/base_site.html" %}
+{% load tz %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .irt-status {
+      --irt-line: var(--color-base-200); --irt-muted: var(--color-base-600);
+      --irt-accent: var(--color-primary-700); --irt-tint: var(--color-primary-50);
+      display: grid; gap: 1.25rem; min-width: 0;
+    }
+    .dark .irt-status {
+      --irt-line: var(--color-base-700); --irt-muted: var(--color-base-400);
+      --irt-accent: var(--color-primary-300); --irt-tint: color-mix(in srgb, var(--color-primary-500) 15%, transparent);
+    }
+    .irt-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+    .irt-summary > div, .irt-summary > a { padding: .875rem 1rem; border: 1px solid var(--irt-line); border-radius: .5rem; }
+    .irt-summary dt, .irt-metric-label, .irt-exam-format { color: var(--irt-muted); font-size: .8125rem; }
+    .irt-summary dd, .irt-metric-value { display: block; margin-top: .25rem; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .irt-positive { color: var(--irt-accent); font-weight: 700; }
+    .irt-total { color: var(--irt-muted); font-weight: 400; }
+    .irt-link { color: var(--irt-accent); text-decoration: underline; text-underline-offset: 3px; }
+    .irt-back { justify-self: start; }
+    .irt-exam-format { display: block; font-weight: 400; }
+    .irt-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+    .irt-list-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; }
+    .irt-filter-label { margin-inline-end: .125rem; font-weight: 600; }
+    .irt-filters a { padding: .375rem .75rem; border: 1px solid var(--irt-line); border-radius: .375rem; }
+    .irt-filters a[aria-current], .irt-filters a:hover, .irt-summary a[aria-current], .irt-summary a:hover {
+      border-color: var(--irt-accent); color: var(--irt-accent); background: var(--irt-tint);
+    }
+    .irt-table-scroll { min-width: 0; overflow-x: auto; }
+    .irt-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .irt-table th, .irt-table td {
+      padding: .625rem .75rem; border-bottom: 1px solid var(--irt-line); text-align: right; white-space: nowrap;
+    }
+    .irt-table th:first-child, .irt-detail td:nth-child(2), .irt-detail th:nth-child(2) { text-align: left; }
+    .irt-table thead { background: var(--color-base-50); }
+    .dark .irt-table thead { background: var(--color-base-800); }
+    .irt-table caption { text-align: left; padding-bottom: .5rem; font-weight: 600; }
+    .irt-status :focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: 2px; }
+    .irt-overview th { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+    @media (max-width: 40rem) {
+      .irt-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .irt-summary-exams { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+      .irt-overview th, .irt-overview td { padding-inline: .375rem; }
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <div class="irt-status">
+    {% url "admin:item_stats_itemstats_changelist" as overview_url %}
+    {% if selected_exam %}
+      <a class="irt-link irt-back" href="{{ overview_url }}{% querystring list_filters %}">← 시험지 전체 현황</a>
+      <h2 class="font-semibold text-important">{{ selected_exam.title }} <span class="irt-exam-format">{{ selected_exam.get_exam_format_display }} {{ selected_exam.get_section_display }}</span></h2>
+    {% endif %}
+
+    {% if bank_unavailable %}
+      <p role="alert">문제은행에서 이 시험지의 현재 문항을 불러올 수 없습니다.</p>
+    {% elif selected_exam %}
+      <dl class="irt-summary">
+        <div>
+          <dt>응답이 있는 문항 / 전체 문항</dt>
+          <dd>{% if has_live_stats %}{{ responded_count }} <span class="irt-total">/ {{ total_count }}</span>{% else %}집계 전{% endif %}</dd>
+        </div>
+        <div>
+          <dt>IRT 난이도가 있는 문항 / 전체 문항</dt>
+          <dd>{% if has_stats %}<span{% if calibrated_count %} class="irt-positive"{% endif %}>{{ calibrated_count }}</span> <span class="irt-total">/ {{ total_count }}</span>{% else %}집계 전{% endif %}</dd>
+        </div>
+      </dl>
+      <nav class="irt-filters" aria-label="IRT 상태 필터">
+        <a href="{% querystring list_filters exam=selected_exam.pk %}"{% if not selected_status %} aria-current="page"{% endif %}>전체 상태</a>
+        {% for value, label in status_choices.items %}
+          <a href="{% querystring list_filters exam=selected_exam.pk status=value %}"{% if value == selected_status %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      {% if rows %}
+        <div class="irt-table-scroll" role="region" tabindex="0" aria-labelledby="irt-caption">
+          <table class="irt-table irt-detail">
+            <caption id="irt-caption">문항별 통계 · 한국 시간</caption>
+            <thead>
+              <tr>
+                <th scope="col">문항</th><th scope="col">IRT 상태</th><th scope="col">난이도 (b)</th>
+                <th scope="col">추정에 사용한 응답 수</th><th scope="col">완료 응답 수</th><th scope="col">정답률</th>
+                <th scope="col">응답 집계 기준 시각</th><th scope="col">마지막 추정 성공 시각</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% localtime off %}
+                {% for row in rows %}
+                  <tr>
+                    <th scope="row">{{ row.position }}번</th>
+                    <td>{{ row.status_label }}</td>
+                    <td>{% if row.stats.irtDifficulty != None %}{{ row.stats.irtDifficulty|floatformat:2 }}{% else %}—{% endif %}</td>
+                    <td>{% if row.stats.irtResponseCount != None %}{{ row.stats.irtResponseCount }}{% else %}—{% endif %}</td>
+                    <td>{% if row.live_as_of %}{{ row.stats.responseCount }}{% else %}—{% endif %}</td>
+                    <td>{% if row.stats and not row.live_as_of %}집계 전{% elif row.stats.correctRate != None %}{{ row.stats.correctRate|floatformat:-2 }}%{% else %}—{% endif %}</td>
+                    <td>{% if row.live_as_of %}{{ row.live_as_of|date:'Y-m-d H:i' }}{% else %}—{% endif %}</td>
+                    <td>{% if row.calibrated_at %}{{ row.calibrated_at|date:'Y-m-d H:i' }}{% else %}—{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              {% endlocaltime %}
+            </tbody>
+          </table>
+        </div>
+        <p>난이도(b)가 클수록 더 어려운 문항입니다. 같은 시험지에서 응답으로 연결된 문항끼리 비교하세요.</p>
+      {% else %}
+        <p>선택한 상태에 해당하는 문항이 없습니다.</p>
+      {% endif %}
+    {% else %}
+      <nav class="irt-summary irt-summary-exams" aria-label="응답 및 IRT 보유 여부">
+        <a href="{{ overview_url }}{% querystring list_filters coverage=None %}"{% if not list_filters.coverage %} aria-current="page"{% endif %}>
+          <span class="irt-metric-label">전체 시험지</span>
+          <span class="irt-metric-value">{{ exam_count }}개</span>
+        </a>
+        <a href="{% querystring list_filters coverage='responded' %}"{% if list_filters.coverage == 'responded' %} aria-current="page"{% endif %}>
+          <span class="irt-metric-label">응답이 있는 시험지</span>
+          <span class="irt-metric-value">{{ responded_exam_count }}개</span>
+        </a>
+        <a href="{% querystring list_filters coverage='calibrated' %}"{% if list_filters.coverage == 'calibrated' %} aria-current="page"{% endif %}>
+          <span class="irt-metric-label">IRT 난이도가 있는 시험지</span>
+          <span class="irt-metric-value{% if calibrated_exam_count %} irt-positive{% endif %}">{{ calibrated_exam_count }}개</span>
+        </a>
+      </nav>
+      <div class="irt-list-filters">
+        <nav class="irt-filters" aria-labelledby="irt-format-label">
+          <span id="irt-format-label" class="irt-filter-label">시험 방식</span>
+          <a href="{{ overview_url }}{% querystring list_filters format=None %}"{% if not list_filters.format %} aria-current="page"{% endif %}>전체</a>
+          {% for value, label in format_choices %}
+            <a href="{% querystring list_filters format=value %}"{% if list_filters.format == value %} aria-current="page"{% endif %}>{{ label }}</a>
+          {% endfor %}
+        </nav>
+        <nav class="irt-filters" aria-labelledby="irt-section-label">
+          <span id="irt-section-label" class="irt-filter-label">영역</span>
+          <a href="{{ overview_url }}{% querystring list_filters section=None %}"{% if not list_filters.section %} aria-current="page"{% endif %}>전체</a>
+          {% for value, label in section_choices %}
+            <a href="{% querystring list_filters section=value %}"{% if list_filters.section == value %} aria-current="page"{% endif %}>{{ label }}</a>
+          {% endfor %}
+        </nav>
+        {% if list_filters %}<a class="irt-link" href="{{ overview_url }}">필터 초기화</a>{% endif %}
+      </div>
+      {% if overview %}
+        <table class="irt-table irt-overview">
+          <caption>시험지별 문항 현황 · {{ overview|length }}개 시험지 표시</caption>
+          <thead>
+            <tr><th scope="col">시험지</th><th scope="col">응답이 있는 문항 / 전체</th><th scope="col">IRT 난이도가 있는 문항 / 전체</th></tr>
+          </thead>
+          <tbody>
+            {% for entry in overview %}
+              <tr>
+                <th scope="row">
+                  <a class="irt-link" href="{% querystring list_filters exam=entry.exam.pk %}">{{ entry.exam.title }}</a>
+                  <span class="irt-exam-format">{{ entry.exam.get_exam_format_display }} {{ entry.exam.get_section_display }}</span>
+                </th>
+                {% if entry.bank_unavailable %}
+                  <td>확인 불가</td><td>확인 불가</td>
+                {% else %}
+                  <td>{% if entry.has_live_stats %}{{ entry.responded_count }} <span class="irt-total">/ {{ entry.total_count }}</span>{% else %}집계 전{% endif %}</td>
+                  <td>{% if entry.has_stats %}<span{% if entry.calibrated_count %} class="irt-positive"{% endif %}>{{ entry.calibrated_count }}</span> <span class="irt-total">/ {{ entry.total_count }}</span>{% else %}집계 전{% endif %}</td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% elif list_filters %}
+        <p>선택한 조건에 해당하는 시험지가 없습니다.</p>
+      {% else %}
+        <p>조회할 읽기·듣기 시험지가 없습니다.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endblock %}
