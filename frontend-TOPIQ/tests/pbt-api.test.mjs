@@ -50,7 +50,7 @@ test("answer writes use current CSRF and preserve null to clear an answer", asyn
 
 test("expired answer saves and guest restrictions are not treated as success", async () => {
   const writes = [];
-  for (const [status, code] of [[409, "attempt_closed"], [403, "login_required"], [503, "pbt_unavailable"]]) {
+  for (const [status, code] of [[409, "attempt_closed"], [409, "question_changed"], [403, "login_required"], [503, "pbt_unavailable"]]) {
     globalThis.fetch = async path => {
       if (path === "/api/csrf/") return json({ csrfToken: "synthetic" });
       writes.push(code);
@@ -58,7 +58,24 @@ test("expired answer saves and guest restrictions are not treated as success", a
     };
     await assert.rejects(api.pbtRequest("attempts/test/answers/1/", "PUT", { selectedOption: 2 }), error => error.code === code && error.status === status);
   }
-  assert.deepEqual(writes, ["attempt_closed", "login_required", "pbt_unavailable"]);
+  assert.deepEqual(writes, ["attempt_closed", "question_changed", "login_required", "pbt_unavailable"]);
+});
+
+test("a changed question reloads that attempt in the same timed session without applying the old answer", async () => {
+  for (const [format, answer] of [["pbt", { selectedOption: 2 }], ["ibt", { selectedOrder: ["A", null, null, null] }]]) {
+    setCsrfToken("synthetic");
+    const calls = [];
+    const fresh = { status: "in_progress", items: [{ position: 7, version: "new", selectedOption: null }] };
+    globalThis.fetch = async (path, options) => {
+      calls.push([options.method, path]);
+      assert.equal(options.headers["X-Exam-Session"], "same-page");
+      if (options.method === "GET") return json(fresh);
+      assert.deepEqual(JSON.parse(options.body), { ...answer, version: "old" });
+      return json({ error: "question_changed" }, 409);
+    };
+    assert.deepEqual(await api.saveQuestionAnswer("test", { position: 7, version: "old" }, answer, format, "same-page"), fresh);
+    assert.deepEqual(calls, [["PUT", `/api/${format}/attempts/test/answers/7/`], ["GET", `/api/${format}/attempts/test/`]]);
+  }
 });
 
 for (const [format, count] of [["pbt", 50], ["ibt", 30]]) {
@@ -105,6 +122,7 @@ test("concurrent writes share one token lookup", async () => {
 
 test("a CSRF rejection refreshes once and resends the same timed answer", async () => {
   setCsrfToken("old");
+  const answer = { selectedOrder: ["A", null, null, null], version: "a".repeat(64) };
   let lookups = 0;
   const tokens = [];
   globalThis.fetch = async (path, options) => {
@@ -115,11 +133,11 @@ test("a CSRF rejection refreshes once and resends the same timed answer", async 
     assert.equal(path, "/api/ibt/attempts/test/answers/2/");
     assert.equal(options.method, "PUT");
     assert.equal(options.headers["X-Exam-Session"], "page");
-    assert.deepEqual(JSON.parse(options.body), { selectedOption: null });
+    assert.deepEqual(JSON.parse(options.body), answer);
     tokens.push(options.headers["X-CSRFToken"]);
     return tokens.length === 1 ? json({ error: "csrf_failed" }, 403) : json({ selectedOption: null });
   };
-  assert.deepEqual(await api.pbtRequest("attempts/test/answers/2/", "PUT", { selectedOption: null }, "ibt", "page"), { selectedOption: null });
+  assert.deepEqual(await api.pbtRequest("attempts/test/answers/2/", "PUT", answer, "ibt", "page"), { selectedOption: null });
   assert.deepEqual(tokens, ["old", "new"]);
   assert.equal(lookups, 1);
 });

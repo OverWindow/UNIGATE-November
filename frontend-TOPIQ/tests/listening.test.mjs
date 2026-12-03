@@ -11,6 +11,7 @@ const storage = new Map();
 Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
   getItem: key => storage.get(key) ?? null,
   setItem: (key, value) => storage.set(key, value),
+  removeItem: key => storage.delete(key),
 } });
 after(() => {
   if (originalStorage) Object.defineProperty(globalThis, "sessionStorage", originalStorage);
@@ -40,6 +41,14 @@ test("refresh preserves the passage, audio position and original solve deadline"
   assert.equal(timing.phaseSeconds(saved.deadline, 115_000), 5);
   assert.equal(timing.phaseSeconds(saved.deadline, 125_000), 0);
   assert.equal(timing.readListeningCheckpoint("another-attempt", "ibt"), null);
+});
+
+test("a replaced listening question clears only that attempt's previous audio and deadline", () => {
+  const value = { position: 15, phase: "complete", deadline: null, elapsed: 90, duration: 90, volume: .4 };
+  for (const format of ["pbt", "ibt"]) timing.saveListeningCheckpoint("reloaded", value, format);
+  timing.clearListeningCheckpoint("reloaded", "pbt");
+  assert.equal(timing.readListeningCheckpoint("reloaded", "pbt"), null);
+  assert.deepEqual(timing.readListeningCheckpoint("reloaded", "ibt"), value);
 });
 
 test("invalid persisted timing cannot create an endless timed phase", () => {

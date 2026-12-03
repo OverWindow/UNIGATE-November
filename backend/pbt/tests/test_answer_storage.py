@@ -1,11 +1,15 @@
+from datetime import timedelta
 from unittest.mock import patch
+from uuid import uuid4
 
 from django.db import connection, DatabaseError
 from django.test import Client, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
-from question_bank.models import Item
-from ..bank import BankNotReady
+from item_stats.models import ItemStats
+from question_bank.models import AudioAsset, Item, ItemAudioBinding
+from ..bank import BankNotReady, load_question, response_matches_version
 from ..models import Attempt, Exam
 from .test_core import BankFixtures
 
@@ -32,6 +36,112 @@ class AnswerStorageTests(BankFixtures, TransactionTestCase):
         response = client.put(path + f"answers/{position}/", {"selectedOption": option},
                               content_type="application/json")
         self.assertEqual(response.status_code, 200)
+
+    def test_version_conflict_before_first_save_and_stats_in_authorized_review(self):
+        attempt, path = self.start(self.exam)
+        original = self.client.get(path).json()["items"][0]
+        self.assertRegex(original["version"], "^[0-9a-f]{64}$")
+        self.assertNotIn("_itemVersion", original)
+        self.assertNotIn("stats", original)
+        self.reading.items.filter(position=1).update(correct_answer=1)
+        answer_url = path + "answers/1/"
+        stale = self.client.put(answer_url, {"selectedOption": 2, "version": original["version"]},
+                                content_type="application/json")
+        self.assertEqual((stale.status_code, stale.json()["error"]), (409, "question_changed"))
+        self.assertFalse(attempt.items.exists())
+        current = self.client.get(path).json()["items"][0]
+        self.assertNotEqual(current["version"], original["version"])
+        self.assertEqual(self.client.put(answer_url, {"selectedOption": 1, "version": current["version"]},
+                                         content_type="application/json").status_code, 200)
+        saved = attempt.items.get(position=1)
+        self.assertNotEqual(saved.snapshot["_itemVersion"], current["version"])
+        ItemStats.objects.create(item_id=saved.source_item_id, item_version=saved.snapshot["_itemVersion"],
+                                 correct_rate=75, response_count=4, stats_as_of=timezone.now())
+        self.client.post(path + "submit/")
+        with CaptureQueriesContext(connection) as queries:
+            reviewed = self.client.get(path + "result/").json()["items"]
+        self.assertEqual(sum('FROM "item_stats"' in row["sql"] for row in queries), 1)
+        self.assertEqual(reviewed[0]["stats"]["correctRate"], 75)
+        self.assertIsNone(reviewed[1]["stats"])
+        self.reading.items.filter(position=1).update(correct_answer=3)
+        self.assertIsNone(self.client.get(path + "result/").json()["items"][0]["stats"])
+
+    def test_same_url_audio_replacement_and_unverified_clients(self):
+        attempt, path = self.start(self.listen_exam)
+        original = self.client.get(path).json()["items"][0]
+        audio = AudioAsset.objects.get(item_bindings__item__set=self.listening, item_bindings__item__position=1)
+        AudioAsset.objects.filter(pk=audio.pk).update(file_sha256="f" * 64)
+        current = self.client.get(path).json()["items"][0]
+        self.assertEqual(current["audioUrl"], original["audioUrl"])
+        self.assertNotEqual(current["version"], original["version"])
+        self.answer(self.client, path, 1, 2)
+        saved = attempt.items.get(position=1)
+        question = load_question(self.listening.pk, "listening", "pbt", 1)
+        self.assertFalse(response_matches_version(saved, question, attempt.started_at))
+        # A legacy audio URL alone cannot prove which file was heard.
+        saved.snapshot = {k: v for k, v in saved.snapshot.items() if not k.startswith("_")}
+        self.assertFalse(response_matches_version(saved, question, attempt.started_at))
+
+    def test_changed_shared_material_rejects_old_pair_token_and_excludes_mixed_resume(self):
+        for exam, first in ((self.exam, 49), (self.exams[2], 23)):
+            with self.subTest(format=exam.exam_format):
+                if exam.exam_format == "pbt":
+                    Item.objects.filter(set_id=exam.source_set_id, position__in=(first, first + 1)).update(item_type="paired_reading")
+                attempt, path = self.start(exam)
+                original = self.client.get(path).json()["items"]
+                self.assertEqual(self.client.put(path + f"answers/{first}/",
+                    {"selectedOption": 2, "version": original[first - 1]["version"]}, content_type="application/json").status_code, 200)
+                leader = Item.objects.get(set_id=exam.source_set_id, position=first)
+                leader.content_json["auxiliary_text"] = "New shared context"
+                leader.save(update_fields=["content_json"])
+                url = path + f"answers/{first + 1}/"
+                stale = self.client.put(url, {"selectedOption": 2, "version": original[first]["version"]},
+                                        content_type="application/json")
+                self.assertEqual((stale.status_code, stale.json()["error"]), (409, "question_changed"))
+                resumed = self.client.get(path).json()["items"]
+                self.assertNotEqual(resumed[first - 1]["auxiliary"], "New shared context")
+                self.assertIsNone(resumed[first]["version"])
+                self.assertEqual(self.client.put(url, {"selectedOption": 2, "version": None},
+                                                 content_type="application/json").status_code, 200)
+                follower = attempt.items.get(position=first + 1)
+                canonical = load_question(exam.source_set_id, "reading", exam.exam_format, first + 1)
+                self.assertFalse(response_matches_version(follower, canonical, attempt.started_at))
+                self.client.post(path + "submit/")
+                self.assertIsNone(self.client.get(path + "result/").json()["items"][first]["stats"])
+
+    def test_replaced_group_leader_audio_changes_follower_version_at_same_url(self):
+        for exam, first in ((self.listen_exam, 49), (self.exams[3], 15)):
+            with self.subTest(format=exam.exam_format):
+                if exam.exam_format == "pbt":
+                    Item.objects.filter(set_id=exam.source_set_id, position__in=(first, first + 1)).update(item_type="paired_listening")
+                def follower():
+                    return load_question(exam.source_set_id, "listening", exam.exam_format, first + 1)["snapshot"]
+                before = follower()
+                binding = ItemAudioBinding.objects.select_related("audio_asset").get(item__set_id=exam.source_set_id, item__position=first)
+                replacement = binding.audio_asset
+                replacement.pk = uuid4()
+                replacement.file_sha256 = "f" * 64
+                replacement.save(force_insert=True)
+                binding.audio_asset = replacement
+                binding.save(update_fields=["audio_asset"])
+                after = follower()
+                self.assertEqual(after["audioUrl"], before["audioUrl"])
+                self.assertEqual(after["_memberVersion"], before["_memberVersion"])
+                self.assertNotEqual(after["_itemVersion"], before["_itemVersion"])
+
+    def test_timeout_records_actual_grading_time_once(self):
+        attempt, path = self.start(self.exam, mode="timed")
+        deadline = timezone.now() - timedelta(minutes=10)
+        Attempt.objects.filter(pk=attempt.pk).update(expires_at=deadline)
+        before_grading = timezone.now()
+        self.assertEqual(self.client.post(path + "submit/").status_code, 200)
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.submitted_at, deadline)
+        self.assertGreaterEqual(attempt.finalized_at, before_grading)
+        finalized_at = attempt.finalized_at
+        self.client.post(path + "submit/")
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.finalized_at, finalized_at)
 
     def test_pbt_loads_one_bank_item_per_new_answer_and_only_reads_the_current_answer(self):
         attempt, path = self.start(self.exam)

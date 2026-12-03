@@ -1394,6 +1394,60 @@ $env:DJANGO_ENV = 'development'
 답 변경·취소·중복 저장·동시 요청, 순서형 부분 입력·완성, 제출·시간 초과·재시작,
 기존 기록의 배치 집계와 원본 보존, API·CSV의 숫자 및 0 출력을 검증합니다.
 
+### PBT·IBT 문항별 정답률과 1PL 난이도
+
+TOPIQ의 읽기·듣기 결과 복기 화면은 `public.item_stats`에 저장한 최신 통계를 읽습니다.
+정답률은 해당 버전의 정답 수를 완료 응답 수로 나눈 백분율입니다. 연습·실전의 제출된 회차를 포함합니다.
+답 변경은 회차당 마지막 답 한 건, 다시 제출한 별도 회차는 새 응답 한 건으로 셉니다.
+무응답·취소·미완성 문장 배열은 제외합니다. 완료 응답이 없으면 정답률은 NULL이고 응답 수는 0입니다.
+
+응시 중에 받은 문항 버전은 기존 답 저장 요청에 함께 전송합니다. 첫 답을 저장하기 전에 내용이 바뀌면
+서버가 `409 question_changed`를 반환하고 화면에서 문항을 다시 불러옵니다. 버전에는 지문·보기·정답 및
+실제로 표시한 이미지·음원의 식별 정보가 반영됩니다. 같은 URL에서 파일을 교체할 때 Hub는 자산 ID 또는 파일 해시를
+함께 갱신해야 합니다. 이전 응답 중 텍스트 문항은 저장된 화면·정답이 일치하고 응시 시작이 현 개정 시각 이후일 때
+사용합니다. 공통 지문·음원을 쓰는 묶음 문항은 응시 화면에서 함께 본 묶음까지 버전이 일치해야 합니다.
+묶음 버전이 없는 과거 응답, 바이트 버전을 입증할 수 없는 과거 음원·이미지 응답과 버전 확인 없이 새로 저장된 답은 제외합니다.
+단어 퀴즈는 기존 채점 API와 로컬 DB에서 저장된 응답원이 확인되지 않아 이 배치의 대상에서 제외합니다.
+
+1PL은 시험지별로 함께 응답된 문항 중 상호 연결된 문항군에서 Rasch 조건부 최대우도로 추정합니다.
+각 문항군의 평균 난이도는 0이며 값이 클수록 그 문항군 안에서 어렵습니다. 시험지나 문항군이 다른 값에는 공통 척도가 없습니다.
+조건부 추정에 정보를 주는 회차가 문항당 10건 이상이고 유한한 해로 수렴해야 난이도를 저장합니다.
+최초 추정이 어려우면 정답률만 표시하고, 이후 실패하면 같은 버전의 마지막 성공값·표본 수·성공 시각을 함께 유지합니다.
+
+| DB 변경 | 용도 |
+| --- | --- |
+| 신규 `public.item_stats.item_id` (UUID PK), `item_version` | 응답에 기록된 원본 UUID와 현재 개정본을 연결. 문항당 한 행 |
+| `correct_rate`, `response_count`, `stats_as_of` | 관측 정답률(소수 둘째 자리), 완료 응답 수, 집계 마감 시각 |
+| `irt_model`, `irt_difficulty`, `irt_response_count`, `irt_calibrated_at` | 마지막 성공 모형·난이도·추정에 사용한 응답 수·성공 시각 |
+| `irt_discrimination`, `irt_guessing` | 후속 모형용 nullable 컬럼. 1PL에서는 둘 다 NULL |
+| 기존 `public.pbt_attempts.finalized_at` 추가 | 서버의 채점 확정 시각. 진행 중에는 NULL, 전환 당시 이미 제출된 응시는 마이그레이션 시각 |
+
+**적용과 예약 실행**
+
+1. 로컬은 사용자가 새 백엔드를 시작하기 전에 `backend/`에서 `.\.venv\Scripts\python.exe manage.py migrate`를 수동 실행합니다.
+   운영은 기존 백엔드 배포 시 `deploy/start.sh`의 `migrate --noinput`이 자동 적용합니다. TOPIQ 프론트엔드도 함께 배포합니다.
+2. 운영 단일 백엔드 컨테이너에 런타임 환경 변수 `ITEM_STATS_SCHEDULE_ENABLED=1`을 설정하고 재배포합니다.
+   기본값은 0입니다. 기존 Supercronic이 매일 **02:00 Asia/Seoul**에 `/app/backend`에서
+   `python manage.py rebuild_item_stats`를 자동 실행합니다. 03:00 백업은 기존 `DB_BACKUP_SCHEDULE_ENABLED` 설정을 따릅니다.
+3. 수동 재실행도 운영 컨테이너의 `/app/backend`에서 `python manage.py rebuild_item_stats`입니다.
+   특정 시각으로 재집계할 때는 예를 들어 `python manage.py rebuild_item_stats --as-of 2026-12-01T02:00:00+09:00`을 실행합니다.
+   예시 시각은 실제 마이그레이션 적용 이후이면서 현재 이전인 마감으로 바꿉니다. 로컬 수동 검증은 `backend/`에서
+   `python` 대신 `.\.venv\Scripts\python.exe`를 사용합니다.
+4. 한국시간 02:00 전에 실행하면 전날 02:00, 02:00부터는 당일 02:00이 기본 마감입니다.
+   최초 적용 후에는 마이그레이션 다음에 도래하는 02:00부터 기본 명령을 사용할 수 있습니다. 그 전에 집계하려면
+   마이그레이션 이후의 마감을 `--as-of`로 지정합니다. 마감 시각보다 먼저 채점이 확정된 응답을 한 DB 스냅샷에서 다시 계산합니다.
+   동시 실행과 이미 게시한 마감보다 과거로 되돌리는 실행은 거부합니다. 출력의 문항 수·응답 수·추정 수 및
+   `unavailable_sets`(원본을 읽을 수 없어 건너뛴 시험지 수)를 확인합니다.
+
+기존 `GET /api/{pbt,ibt}/attempts/{id}/result/`는 접근 권한 확인 후 문항 배열의 `stats`에
+`correctRate`, `responseCount`, `statsAsOf`, `irtModel`, `irtDifficulty`, `irtResponseCount`, `irtCalibratedAt`을 담습니다.
+현재 버전과 일치하는 통계 행이 없으면 `stats`는 NULL입니다. 기존 `PUT /api/{pbt,ibt}/attempts/{id}/answers/{position}/`은
+화면에서 받은 `version`을 선택 필드로 받습니다. 신규 HTTP 경로는 없습니다.
+통계가 복기 화면에 처음 보이면 GA4 `view_item_stats`를 한 번 보냅니다. 이벤트에는 시험 형식·영역과
+응시 UUID를 제거한 공통 페이지 경로를 사용하고 개인의 선택 답·점수·통계값은 전송하지 않습니다.
+배치와 화면 조회는 `topik_bank`를 읽기 전용으로 사용합니다. 격리된 PostgreSQL 테스트 연결에서
+`backend/`의 `.\.venv\Scripts\python.exe manage.py test item_stats pbt --noinput`으로 검증할 수 있습니다.
+
 ### 기존 비회원 응시 기록의 결과 이메일·별점·사후 설문
 
 이전에 비회원으로 응시한 PBT·IBT의 읽기·듣기, 연습·실전에 공통 적용합니다. 시험 제출 후 당시 브라우저에서 로그인하고

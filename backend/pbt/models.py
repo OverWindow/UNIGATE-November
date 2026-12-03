@@ -41,6 +41,7 @@ class Attempt(models.Model):
     started_at = models.DateTimeField()
     expires_at = models.DateTimeField(null=True)
     submitted_at = models.DateTimeField(null=True)
+    finalized_at = models.DateTimeField(null=True, editable=False)
     timed_out = models.BooleanField(default=False)
     score = models.PositiveSmallIntegerField(null=True)
     answered_count = models.PositiveSmallIntegerField(default=0)

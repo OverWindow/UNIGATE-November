@@ -1,4 +1,5 @@
 import json
+import re
 import uuid
 from datetime import timedelta
 from functools import wraps
@@ -16,7 +17,7 @@ from accounts.rate_limits import record_attempt, request_subject, RateLimitUnava
 from accounts.email_delivery import EmailDeliveryError
 from accounts.plans import has_active_plan
 from question_bank.models import QuestionSet
-from .bank import BankNotReady, load_question, load_set
+from .bank import BankNotReady, load_question, load_set, public_version
 from .models import Attempt, AttemptItem, Exam, ExamAttemptFeedback
 from .result_delivery import (LINK_LIFETIME, feedback_state, has_result_access, new_token,
                               send_result_email, token_hash)
@@ -251,7 +252,10 @@ def detail(request, attempt_id, exam_format="pbt"):
 @available
 def answer(request, attempt_id, position, exam_format="pbt"):
     try:
-        data = payload(request, set(), {"selectedOption", "selectedOrder"})
+        data = payload(request, set(), {"selectedOption", "selectedOrder", "version"})
+        version = data.pop("version", None)
+        if version is not None and (not isinstance(version, str) or not re.fullmatch(r"[0-9a-f]{64}", version)):
+            raise ValueError
         if len(data) != 1:
             raise ValueError
         if "selectedOrder" in data:
@@ -276,6 +280,14 @@ def answer(request, attempt_id, position, exam_format="pbt"):
             question = load_question(attempt.exam.source_set_id, attempt.section, exam_format, position)
             item = AttemptItem(attempt=attempt, **question)
             item.snapshot = {**item.snapshot, "_answerOnly": True}
+        if version is not None and version != public_version(item.snapshot):
+            return response({"error": "question_changed"}, 409)
+        if item.snapshot.get("_answerOnly") and item.snapshot.get("_itemVersion"):
+            # Old clients can continue answering, but cannot attest to which version was shown.
+            if version is None:
+                item.snapshot["_versionUnconfirmed"] = True
+            else:
+                item.snapshot.pop("_versionUnconfirmed", None)
         ordering = item.snapshot.get("answerMode") == "sentence_order"
         if ordering != ("selectedOrder" in data):
             return response({"error": "invalid_request"}, 400)

@@ -37,6 +37,12 @@ export function saveListeningCheckpoint(id: string, value: ListeningCheckpoint, 
   try { sessionStorage.setItem(storageKey, JSON.stringify(value)); } catch { /* Storage may be disabled. */ }
 }
 
+export function clearListeningCheckpoint(id: string, examFormat: ExamFormat) {
+  const storageKey = key(id, examFormat);
+  checkpoints.delete(storageKey);
+  try { sessionStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
+}
+
 export function solvingSeconds(questionCount: number) {
   return questionCount > 1 ? 20 : 13;
 }

@@ -17,7 +17,7 @@ RUN pip install --no-cache-dir -r requirements-production.txt
 COPY . ./
 RUN chmod 755 /app/backend/export-surveys /app/backend/deploy/backup-db.sh && chown -R unigate:unigate /app
 USER unigate
-RUN supercronic -test /app/backend/deploy/backup.cron
+RUN supercronic -test /app/backend/deploy/schedule.cron
 EXPOSE 8000
 ENTRYPOINT ["bash", "/app/backend/deploy/start.sh"]
 

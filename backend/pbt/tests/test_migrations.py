@@ -73,6 +73,11 @@ class TimedSessionMigrationTests(TransactionTestCase):
         current = list(apps.get_model("pbt", "Attempt").objects.order_by("pk").values())
         for row in current:
             self.assertEqual(row.pop("timed_session_token_hash"), "")
+            finalized_at = row.pop("finalized_at")
+            if row["status"] == "submitted":
+                self.assertGreaterEqual(finalized_at, row["submitted_at"])
+            else:
+                self.assertIsNone(finalized_at)
         self.assertEqual(current, rows)
         self.assertEqual(list(apps.get_model("pbt", "AttemptItem").objects.order_by("pk").values()), items)
 

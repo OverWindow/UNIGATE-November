@@ -1,0 +1,3 @@
+CRON_TZ=Asia/Seoul
+0 2 * * * if [ "${ITEM_STATS_SCHEDULE_ENABLED:-0}" = 1 ]; then exec python /app/backend/manage.py rebuild_item_stats; fi
+0 3 * * * if [ "${DB_BACKUP_SCHEDULE_ENABLED:-0}" = 1 ]; then exec /app/backend/deploy/backup-db.sh daily; fi

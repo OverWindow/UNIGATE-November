@@ -14,6 +14,8 @@ export interface Exam {
   myProgress: Record<Mode, ExamProgress> | null;
 }
 export interface Question {
+  version?: string | null;
+  stats?: { correctRate: number | null; responseCount: number; irtDifficulty: number | null } | null;
   answerMode?: "sentence_order";
   sentences?: { id: string; text: string }[];
   selectedOrder?: (string | null)[];
@@ -88,6 +90,21 @@ export async function pbtRequest<T>(path: string, method = "GET", body?: object,
   if (!response.ok) throw new PbtError(typeof data?.error === "string" ? data.error : "server_error", response.status,
     Array.isArray(data?.fields) ? data.fields : [], data?.feedback, Number(data?.retryAfter) || 0);
   return data as T;
+}
+
+export async function saveQuestionAnswer(attemptId: string, question: Pick<Question, "position" | "version">,
+    answer: Answer, examFormat: ExamFormat, sessionToken: string): Promise<Attempt | null> {
+  const path = `attempts/${attemptId}/`;
+  try {
+    await pbtRequest(`${path}answers/${question.position}/`, "PUT", { ...answer, version: question.version ?? undefined }, examFormat, sessionToken);
+    return null;
+  } catch (cause) {
+    if (!(cause instanceof PbtError && cause.code === "question_changed")) throw cause;
+  }
+  // Reload in the same timed session without replaying the old answer.
+  const fresh = await pbtRequest<Attempt>(path, "GET", undefined, examFormat, sessionToken);
+  if (fresh.status === "submitted") throw new PbtError("attempt_closed", 409);
+  return fresh;
 }
 
 export function submitOnPageExit(id: string, examFormat: ExamFormat) {

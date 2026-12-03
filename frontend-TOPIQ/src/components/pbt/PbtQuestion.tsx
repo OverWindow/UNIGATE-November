@@ -51,6 +51,12 @@ export default function PbtQuestion({ question, onAnswer, disabled, shared = fal
     </div>}
     {review && <div className="pbt-explanation">
       <p><strong>{t.yourAnswer}: {ordering ? answerText(question) : question.selectedOption ?? t.noAnswer}</strong><span>{t.correct}: {ordering ? question.correctOrder?.join(" → ") : question.correctAnswer}</span></p>
+      {question.stats && <dl className="pbt-item-stats" lang={language}>
+        <div><dt>{t.correctRate}</dt><dd>{question.stats.correctRate === null ? t.noResponses
+          : (question.stats.correctRate / 100).toLocaleString(language, { style: "percent", maximumFractionDigits: 2 })}</dd></div>
+        <div><dt>{t.responseCount}</dt><dd>{question.stats.responseCount.toLocaleString(language)}</dd></div>
+        {question.stats.irtDifficulty != null && <div><dt>{t.difficulty}</dt><dd>{question.stats.irtDifficulty.toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd></div>}
+      </dl>}
       <h3>{t.explanation}</h3><div>{question.explanation}</div>
       {question.transcript && <details><summary>{t.transcript}</summary><p>{question.transcript}</p></details>}
     </div>}

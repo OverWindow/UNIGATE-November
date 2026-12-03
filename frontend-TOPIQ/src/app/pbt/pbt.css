@@ -170,6 +170,9 @@
 .pbt-review-item { max-width: 880px; margin: 0 auto 30px; }
 .pbt-explanation { margin-top: 24px; padding: 22px; border-radius: 9px; background: #f5f8fc; line-height: 1.9; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pbt-explanation > p { display: flex; flex-wrap: wrap; gap: 24px; margin: 0 0 18px; color: #365583; }
+.pbt-item-stats { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 18px; }
+.pbt-item-stats dt { color: #455b78; font-size: 13px; }
+.pbt-item-stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pbt-explanation h3 { font-weight: 650; margin: 0 0 5px; }
 .pbt-explanation details { margin-top: 18px; border-top: 1px solid #dce4ef; padding-top: 15px; }
 .pbt-explanation summary { cursor: pointer; font-weight: 600; }

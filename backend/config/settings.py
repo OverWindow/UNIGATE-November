@@ -81,6 +81,7 @@ INSTALLED_APPS = [
     "surveys.apps.SurveysConfig",
     "question_bank.apps.QuestionBankConfig",
     "pbt.apps.PbtConfig",
+    "item_stats",
     "vocabulary.apps.VocabularyConfig",
     "writing.apps.WritingConfig",
 ]
@@ -92,7 +93,7 @@ UNFOLD = {
     "SIDEBAR": {"navigation": "config.admin_navigation.sidebar"},
     "DASHBOARD_CALLBACK": "config.admin_navigation.dashboard",
 }
-MIGRATION_MODULES = {"surveys": "migration.surveys", "accounts": "migration.accounts", "question_bank": "migration.question_bank", "pbt": "migration.pbt", "vocabulary": "migration.vocabulary", "writing": "migration.writing"}
+MIGRATION_MODULES = {"surveys": "migration.surveys", "accounts": "migration.accounts", "question_bank": "migration.question_bank", "pbt": "migration.pbt", "vocabulary": "migration.vocabulary", "writing": "migration.writing", "item_stats": "migration.item_stats"}
 
 # Evaluations are included in purchased sets; provider configuration controls availability.
 BIZROUTER_API_KEY = os.environ.get("BIZROUTER_API_KEY", "").strip()

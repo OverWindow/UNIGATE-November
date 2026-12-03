@@ -5,9 +5,9 @@ import { ArrowLeft, ArrowRight, Grid3x3, X } from "lucide-react";
 import useRouter from "@/lib/use-navigation-router";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { useApp } from "@/app/providers";
-import { answerText, isAnswered, clockText, pbtRequest, PbtError, remainingSeconds, questionGroup, submitOnPageExit, type Answer, type Attempt } from "@/lib/exam/pbt-api";
+import { answerText, isAnswered, clockText, pbtRequest, PbtError, remainingSeconds, questionGroup, saveQuestionAnswer, submitOnPageExit, type Answer, type Attempt } from "@/lib/exam/pbt-api";
 import { guardTimedExit } from "@/lib/exam/timed-exit";
-import { trackEvent } from "@/lib/analytics";
+import { observeExamStats, trackEvent } from "@/lib/analytics";
 import { closeWithMotion } from "@/lib/modal-motion";
 import type { ExamFormat } from "@/lib/exam/exam-content";
 import { examCopy, pbtErrorMessage } from "@/lib/exam/pbt-content";
@@ -15,7 +15,7 @@ import SiteHeader from "../SiteHeader";
 import PbtQuestion, { QuestionMaterial } from "./PbtQuestion";
 import ListeningPlayer, { type AudioProgress } from "./ListeningPlayer";
 import ListeningSession from "./ListeningSession";
-import { listeningCopy } from "@/lib/exam/listening";
+import { clearListeningCheckpoint, listeningCopy } from "@/lib/exam/listening";
 
 type AttemptDialog = "questions" | "submit" | "exit" | "passage" | null;
 
@@ -33,7 +33,7 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
   const router = useRouter();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState<"saveFailed" | "questionChanged" | null>(null);
   const [submitError, setSubmitError] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -51,6 +51,8 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
   const [remaining, setRemaining] = useState<number | null>(null);
   const [revision, setRevision] = useState(0);
   const [wrongOnly, setWrongOnly] = useState(false);
+  const reviewRef = useRef<HTMLElement>(null);
+  const statsTrackedFor = useRef<string | null>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [listeningVolume, setListeningVolume] = useState(1);
   const [completedPosition, setCompletedPosition] = useState<number | null>(null);
@@ -120,6 +122,13 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
     });
     return () => { active = false; };
   }, [id, review, revision, status, user?.id, user?.plusEndsAt, router, basePath, examFormat, handleAccessError]);
+
+  useEffect(() => {
+    if (!reviewRef.current || !attempt || statsTrackedFor.current === attempt.id) return;
+    return observeExamStats(reviewRef.current, examFormat, attempt.section, () => {
+      statsTrackedFor.current = attempt.id;
+    });
+  }, [review, attempt, wrongOnly, examFormat]);
 
   const requestExit = useCallback((leave: () => void) => {
     if (!attemptActive.current) { leave(); return; }
@@ -207,10 +216,19 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
     if (!attempt || busyRef.current || submittingRef.current || remaining === 0 || (timedListening && completedPositionRef.current === first?.position)) return;
     const old = attempt.items.find(item => item.position === itemPosition);
     if (!old) return;
-    busyRef.current = true; setBusy(true); setSaveError(false);
+    busyRef.current = true; setBusy(true); setSaveError(null);
     setAttempt(current => current ? { ...current, items: current.items.map(item => item.position === itemPosition ? { ...item, ...value } : item) } : current);
     try {
-      await pbtRequest(`attempts/${id}/answers/${itemPosition}/`, "PUT", value, examFormat, pageSession.current);
+      const fresh = await saveQuestionAnswer(id, old, value, examFormat, pageSession.current);
+      if (fresh) {
+        if (timedListening) {
+          clearListeningCheckpoint(id, examFormat);
+          completedPositionRef.current = null; completionHandled.current = null; setCompletedPosition(null);
+        }
+        receivedAt.current = performance.now();
+        setRemaining(isListening ? null : remainingSeconds(fresh, 0));
+        setAttempt(fresh); setSaveError("questionChanged");
+      }
     } catch (cause) {
       if (handleAccessError(cause)) return;
       if (cause instanceof PbtError && ["attempt_closed", "attempt_session_required"].includes(cause.code)) {
@@ -219,7 +237,7 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
         router.replace(`${basePath}/attempts/${id}/result`);
       }
       else {
-        setSaveError(true);
+        setSaveError("saveFailed");
         setAttempt(current => current ? { ...current, items: current.items.map(item => item.position === itemPosition ? old : item) } : current);
       }
     } finally { busyRef.current = false; setBusy(false); }
@@ -230,7 +248,7 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
   const grouped = group.length > 1;
   const first = group[0];
   const last = group.at(-1);
-  const playbackKey = `${id}:${first?.position}`;
+  const playbackKey = `${id}:${first?.position}:${group.map(item => item.version).join("/")}`;
   const elapsedAudio = audioProgress?.playbackKey === playbackKey ? audioProgress.elapsed : 0;
   const audioDuration = audioProgress?.playbackKey === playbackKey ? audioProgress.duration : null;
   const audioTime = `${clockText(elapsedAudio)} / ${audioDuration === null ? "--:--" : clockText(audioDuration)}`;
@@ -297,7 +315,7 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
       <div ref={sharedMaterialRef}><QuestionMaterial question={sharedQuestion} /></div>
     </section>}
     <div className="pbt-group-questions">
-      {group.map(item => <PbtQuestion key={item.position} question={item} shared={!!sharedQuestion} disabled={disabled} onAnswer={(p, o) => void answer(p, o)} />)}
+      {group.map(item => <PbtQuestion key={`${item.position}:${item.version ?? ""}`} question={item} shared={!!sharedQuestion} disabled={disabled} onAnswer={(p, o) => void answer(p, o)} />)}
     </div>
   </div>;
 
@@ -326,12 +344,12 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
             </div>}
           </div></div>
           <div className="pbt-exam-width pbt-exam-alerts">
-            {saveError && <p role="alert" className="pbt-alert">{t.saveFailed}</p>}
+            {saveError && <p role="alert" className="pbt-alert">{t[saveError]}</p>}
             {remaining === 0 && <p role="status" className="pbt-alert">{t.expired}</p>}
             {submitError && <div role="alert" className="pbt-alert">{t.submitFailed} <button onClick={() => void submit()}>{t.retry}</button></div>}
           </div>
         </>}
-        {review ? <section className="pbt-review"><div className="pbt-review-heading"><h2>{t.review}</h2><div className="pbt-section-tabs section-switch">
+        {review ? <section ref={reviewRef} className="pbt-review"><div className="pbt-review-heading"><h2>{t.review}</h2><div className="pbt-section-tabs section-switch">
           <button aria-pressed={!wrongOnly} onClick={() => setWrongOnly(false)}>{t.all}</button><button aria-pressed={wrongOnly} onClick={() => setWrongOnly(true)}>{t.wrongOnly} ({wrong.length})</button>
         </div></div>
           {(wrongOnly ? wrong : attempt.items).map(item => <div className="pbt-review-item" key={item.position}>
