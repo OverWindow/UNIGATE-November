@@ -10,6 +10,7 @@ from pbt.bank import BankNotReady, load_set, response_matches_version
 from pbt.models import AttemptItem, Exam
 from pbt.services import is_answered
 
+from .confirmed_responses import bind_confirmed_responses
 from .models import ItemStats
 from .rasch import fit_rasch
 
@@ -108,11 +109,12 @@ def rebuild_item_stats(as_of):
         forms = []
         for exam in Exam.objects.filter(section__in=["reading", "listening"]).order_by("id").iterator():
             try:
-                questions = load_set(exam.source_set_id, exam.section, exam.exam_format)
+                questions = load_set(exam.source_set_id, exam.section, exam.exam_format, include_media_revisions=True)
             except BankNotReady:
                 summary["unavailable_sets"] += 1
                 continue
             forms.append((exam, questions))
+        summary.update(bind_confirmed_responses(forms, as_of))
         counts, correct_counts, patterns = _read_responses(forms, as_of)
         summary["responses"] = sum(counts.values())
         for exam, questions in forms:

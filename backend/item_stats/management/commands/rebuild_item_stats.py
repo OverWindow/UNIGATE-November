@@ -29,6 +29,9 @@ class Command(BaseCommand):
             raise CommandError(str(exc)) from None
         except DatabaseError:
             raise CommandError("Statistics database unavailable. Check migrations and the Hub schema.") from None
-        self.stdout.write("cutoff=%s items=%d responses=%d calibrated=%d unavailable_sets=%d" % (
-            as_of.isoformat(), summary["items"], summary["responses"], summary["calibrated"], summary["unavailable_sets"],
-        ))
+        self.stdout.write(
+            f"cutoff={as_of.isoformat()} items={summary['items']} responses={summary['responses']} "
+            f"calibrated={summary['calibrated']} unavailable_sets={summary['unavailable_sets']} "
+            f"confirmed_reading_responses={summary['confirmed_reading_responses']} "
+            f"confirmed_listening_responses={summary['confirmed_listening_responses']}"
+        )

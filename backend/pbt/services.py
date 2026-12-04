@@ -110,8 +110,9 @@ def attempt_data(attempt, include_items=False, results=False, request=None):
         data["items"] = []
         items, versions = display_items(attempt, for_results=results)
         mixed = mixed_group_positions(items)
-        for position in mixed:
-            versions.pop(position, None)
+        for item in items:
+            if item.position in mixed and not (results and item.snapshot.get("_confirmedStatsVersion")):
+                versions.pop(item.position, None)
         stats = exam_stats_for_versions(dict(versions.values())) if versions else {}
         for item in items:
             question = {k: v for k, v in item.snapshot.items() if not k.startswith("_")}
