@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(seoOrigin),
   title: "UNIGATE TOPIQ",
   description: "TOPIK II 읽기부터 쓰기, 단어장까지. TOPIQ이 준비하는 한국어 학습을 만나보세요.",
+  other: { "google-adsense-account": "ca-pub-3811121767379800" },
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
