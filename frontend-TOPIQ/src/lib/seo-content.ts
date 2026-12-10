@@ -33,6 +33,11 @@ export const seoCopy = {
     en: { title: "Korean Typing Rhythm Game | TOPIQ", description: "Play falling Korean consonants and vowels to the beat of Pixel Party." },
     id: { title: "Game Ritme Mengetik Hangeul | TOPIQ", description: "Tekan huruf konsonan dan vokal Hangeul yang jatuh mengikuti irama Pixel Party." },
   },
+  orbitRhythm: {
+    ko: { title: "도는 한글 | TOPIQ", description: "Gayageum Arcade의 박자에 맞춰 타일의 자음과 모음을 입력해 보세요." },
+    en: { title: "Hangul Orbit | TOPIQ", description: "Play the Hangul consonants and vowels on each tile to the beat of Gayageum Arcade." },
+    id: { title: "Orbit Hangeul | TOPIQ", description: "Ketik konsonan dan vokal Hangeul pada ubin mengikuti irama Gayageum Arcade." },
+  },
   vocabularySet: {
     ko: { title: "TOPIK 단어와 예문 | TOPIQ", description: "TOPIK 단어의 뜻과 예문을 학습하세요." },
     en: { title: "TOPIK Words and Examples | TOPIQ", description: "Study TOPIK vocabulary with meanings and example sentences." },

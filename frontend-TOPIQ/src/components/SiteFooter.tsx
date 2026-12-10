@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUp, ExternalLink, Music } from "lucide-react";
+import { ArrowUp, ExternalLink, Music, Orbit } from "lucide-react";
 import { useApp } from "@/app/providers";
 import { trackEvent } from "@/lib/analytics";
 import { authContent } from "@/lib/auth/auth-content";
@@ -35,6 +35,11 @@ export default function SiteFooter() {
               aria-label={t.footer.typingRhythm} title={t.footer.typingRhythm} prefetch={false}
               onClick={() => trackEvent("select_content", { content_type: "vocabulary_game", content_id: "typing_rhythm" })}>
               <Music size={13} strokeWidth={1.7} aria-hidden="true" />
+            </Link>
+            <Link className="footer-music-link" href={localizedPath("/vocabulary/orbit-rhythm", language)}
+              aria-label={t.footer.orbitRhythm} title={t.footer.orbitRhythm} prefetch={false}
+              onClick={() => trackEvent("select_content", { content_type: "vocabulary_game", content_id: "orbit_rhythm" })}>
+              <Orbit size={13} strokeWidth={1.7} aria-hidden="true" />
             </Link>
           </div>
           <ul className="footer-document-links">
