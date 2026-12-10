@@ -1,5 +1,7 @@
 from django.contrib import admin
+from django.http import HttpResponse
 from django.urls import include, path
+from django.views.decorators.http import require_safe
 
 from accounts import payments
 
@@ -8,7 +10,14 @@ from config.health import health
 from question_bank import writing
 from writing import views as evaluation_views
 
+
+@require_safe
+def robots_txt(request):
+    return HttpResponse("User-agent: *\nDisallow: /api/auth/\n", content_type="text/plain")
+
+
 urlpatterns = [
+    path("robots.txt", robots_txt, name="robots-txt"),
     path("admin/", admin.site.urls),
     path("api/health/", health, name="health"),
     path("api/csrf/", views.csrf_token, name="survey-csrf"),
