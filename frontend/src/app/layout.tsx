@@ -3,7 +3,10 @@ import Script from "next/script";
 import "../styles/index.css";
 
 export const viewport: Viewport = { themeColor: "#eee7f5" };
-export const metadata: Metadata = { icons: { icon: "/favicon.ico" } };
+export const metadata: Metadata = {
+  icons: { icon: "/favicon.ico" },
+  other: { "google-adsense-account": "ca-pub-3811121767379800" },
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return <html lang="id"><body>
