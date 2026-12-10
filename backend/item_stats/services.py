@@ -1,10 +1,7 @@
 from .models import ItemStats
 
 
-def exam_stats_for_versions(versions):
-    """One lookup for an entire result, gated by current Hub and presented versions."""
-    if not versions:
-        return {}
+def exam_stats_for_items(item_ids):
     return {
         row.pk: {
             "correctRate": float(row.correct_rate) if row.correct_rate is not None else None,
@@ -15,6 +12,5 @@ def exam_stats_for_versions(versions):
             "irtResponseCount": row.irt_response_count,
             "irtCalibratedAt": row.irt_calibrated_at.isoformat() if row.irt_calibrated_at else None,
         }
-        for row in ItemStats.objects.filter(pk__in=versions)
-        if versions[row.pk] == row.item_version
+        for row in ItemStats.objects.filter(pk__in=item_ids)
     }

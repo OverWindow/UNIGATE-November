@@ -16,17 +16,15 @@ class CommandTests(SimpleTestCase):
         )
         with patch(
             "item_stats.management.commands.rebuild_item_stats.rebuild_item_stats",
-            return_value={"items": 2, "responses": 12, "calibrated": 0,
-                          "unavailable_sets": 0, "confirmed_reading_responses": 3, "confirmed_listening_responses": 7},
+            return_value={"items": 2, "responses": 12, "calibrated": 0, "unavailable_sets": 0},
         ) as rebuild:
             for now, expected in cases:
                 with self.subTest(now=now), patch("django.utils.timezone.now", return_value=now):
                     output = StringIO()
                     call_command("rebuild_item_stats", stdout=output)
                     self.assertEqual(rebuild.call_args.args[0].isoformat(), expected)
-                    self.assertIn("responses=12", output.getvalue())
-                    self.assertIn("confirmed_reading_responses=3", output.getvalue())
-                    self.assertIn("confirmed_listening_responses=7", output.getvalue())
+                    self.assertEqual(output.getvalue().strip(),
+                                     f"cutoff={expected} items=2 responses=12 calibrated=0 unavailable_sets=0")
 
     def test_rejects_invalid_naive_and_future_cutoffs_before_opening_database(self):
         for value in ("not-a-date", "2026-01-01", "2500-01-01T00:00:00+09:00"):

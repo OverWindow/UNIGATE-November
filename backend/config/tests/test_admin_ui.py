@@ -452,7 +452,7 @@ class AdminItemStatsTests(TestCase):
         ]
         forms = {
             self.exam.source_set_id: self.questions[:2],
-            self.other.source_set_id: [self.questions[3], self.questions[5]],  # stale or missing
+            self.other.source_set_id: [self.questions[3], self.questions[5]],  # previous version or missing
             live_zero.source_set_id: [self.questions[2]],
             seed_only.source_set_id: [self.questions[4]],
         }
@@ -479,7 +479,7 @@ class AdminItemStatsTests(TestCase):
         self.assertContains(page, "집계 전")
         for exam, total, responded, calibrated, live, stats in [
             (self.exam, 2, 2, 1, True, True),
-            (self.other, 2, 0, 0, False, False),
+            (self.other, 2, 0, 1, True, True),
             (live_zero, 1, 0, 0, True, True),
             (seed_only, 1, 0, 1, False, True),
         ]:
@@ -501,7 +501,7 @@ class AdminItemStatsTests(TestCase):
         self.assertEqual(detail.context["calibrated_count"], summary["calibrated_count"])
 
     @patch("item_stats.admin.load_set")
-    def test_lists_version_matched_stats_in_one_query_and_preserves_zero_values(self, load_set):
+    def test_lists_stats_by_item_id_in_one_query_and_preserves_zero_values(self, load_set):
         load_set.return_value = self.questions
         with CaptureQueriesContext(connection) as queries:
             page = self.client.get(self.url, {"exam": self.exam.pk})
@@ -509,8 +509,8 @@ class AdminItemStatsTests(TestCase):
         self.assertEqual(sum('from "item_stats"' in query["sql"].lower() for query in queries), 1)
         rows = page.context["rows"]
         self.assertEqual([(row["position"], row["status_label"]) for row in rows], [
-            (1, "추정값 있음"), (2, "미추정"), (3, "응답 없음"), (4, "현 버전 미집계"),
-            (5, "추정값 있음"), (6, "현 버전 미집계"),
+            (1, "추정값 있음"), (2, "미추정"), (3, "응답 없음"), (4, "추정값 있음"),
+            (5, "추정값 있음"), (6, "미집계"),
         ])
         self.assertEqual(rows[0]["stats"]["irtDifficulty"], 0)
         self.assertEqual(rows[0]["stats"]["irtResponseCount"], 12)
@@ -518,7 +518,8 @@ class AdminItemStatsTests(TestCase):
         self.assertEqual(rows[0]["calibrated_at"], self.fit_time)
         self.assertEqual(rows[0]["live_as_of"], self.cutoff)
         self.assertEqual(rows[1]["stats"]["correctRate"], 0)
-        self.assertIsNone(rows[3]["stats"])
+        self.assertEqual(rows[3]["stats"]["irtDifficulty"], 5.25)
+        self.assertIsNone(rows[5]["stats"])
         self.assertIsNone(rows[4]["live_as_of"])
         self.assertContains(page, "<td>0.00</td>", html=True)
         self.assertContains(page, "<td>0%</td>", html=True)
@@ -526,18 +527,18 @@ class AdminItemStatsTests(TestCase):
         self.assertContains(page, "2026-12-02 02:00")
         self.assertContains(page, "집계 전")
         self.assertNotContains(page, "1970-01-01")
-        self.assertNotContains(page, "5.25")
+        self.assertContains(page, "5.25")
 
     @patch("item_stats.admin.load_set")
     def test_status_filter_preserves_exam_totals_and_loads_only_the_selected_set(self, load_set):
         load_set.return_value = self.questions
         for status, expected in [
-            ("calibrated", [1, 5]), ("unestimated", [2]), ("no_responses", [3]), ("pending", [4, 6]),
+            ("calibrated", [1, 4, 5]), ("unestimated", [2]), ("no_responses", [3]), ("pending", [6]),
         ]:
             with self.subTest(status=status):
                 page = self.client.get(self.url, {"exam": self.exam.pk, "status": status})
                 self.assertEqual([row["position"] for row in page.context["rows"]], expected)
-                self.assertEqual((page.context["calibrated_count"], page.context["total_count"]), (2, 6))
+                self.assertEqual((page.context["calibrated_count"], page.context["total_count"]), (3, 6))
         load_set.reset_mock()
         load_set.side_effect = BankNotReady("set_unavailable")
         page = self.client.get(self.url, {"exam": self.other.pk})

@@ -2,7 +2,6 @@
 import hashlib
 import json
 from collections import defaultdict
-from datetime import datetime
 from urllib.parse import urlsplit
 
 from django.db.models import Prefetch
@@ -30,8 +29,8 @@ def media_url(value):
         return ""
 
 
-def load_set(set_id, section, exam_format="pbt", *, include_media_revisions=False):
-    return list(_load_questions(set_id, section, exam_format, include_media_revisions=include_media_revisions).values())
+def load_set(set_id, section, exam_format="pbt"):
+    return list(_load_questions(set_id, section, exam_format).values())
 
 
 def load_question(set_id, section, exam_format, position):
@@ -68,30 +67,7 @@ def mixed_group_positions(items):
     return mixed
 
 
-def response_matches_version(item, question, started_at):
-    if item.source_item_id != question["source_item_id"]:
-        return False
-    current = question["snapshot"]
-    confirmed = item.snapshot.get("_confirmedStatsVersion")
-    if confirmed:
-        return confirmed == current["_itemVersion"]
-    if item.snapshot.get("_versionUnconfirmed"):
-        return False
-    saved_version = item.snapshot.get("_itemVersion")
-    if saved_version:
-        return saved_version == current["_itemVersion"]
-    # A legacy row cannot prove the shared group stimulus or the bytes behind a media URL.
-    if current.get("groupId") or current["audioUrl"] or current["visuals"] or current["materialUrl"]:
-        return False
-    return (
-        started_at >= datetime.fromisoformat(current["_revisionAt"])
-        and item.correct_answer == question["correct_answer"]
-        and {k: v for k, v in item.snapshot.items() if not k.startswith("_")}
-        == {k: v for k, v in current.items() if not k.startswith("_")}
-    )
-
-
-def _load_questions(set_id, section, exam_format, position=None, *, include_media_revisions=False):
+def _load_questions(set_id, section, exam_format, position=None):
     if not QuestionSet.objects.filter(pk=set_id, exam_format=exam_format, section=section,
             review_status__in=["reviewed", "pilot", "active"], published_at__isnull=False).exists():
         raise BankNotReady("set_unavailable")
@@ -131,7 +107,6 @@ def _load_questions(set_id, section, exam_format, position=None, *, include_medi
         visuals = {}
         material = ""
         media_versions = {}
-        last_revision = item.updated_at
         for asset in item.visual_assets.all():
             if asset.content_hash != item.content_hash:
                 continue
@@ -139,11 +114,9 @@ def _load_questions(set_id, section, exam_format, position=None, *, include_medi
             if asset.visual_role == "choice" and asset.option_number in (1, 2, 3, 4) and url:
                 visuals[str(asset.option_number)] = url
                 media_versions[str(asset.option_number)] = [str(asset.pk), asset.file_sha256]
-                last_revision = max(last_revision, asset.created_at)
             elif asset.visual_role == "material" and url:
                 material = url
                 media_versions["material"] = [str(asset.pk), asset.file_sha256]
-                last_revision = max(last_revision, asset.created_at)
         is_visual = section == "listening" and item.item_type in ("visual_scene", "visual_chart", "ibt_visual_scene", "ibt_visual_chart")
         if is_visual:
             if len(visuals) != 4:
@@ -156,7 +129,6 @@ def _load_questions(set_id, section, exam_format, position=None, *, include_medi
             if section == "listening" and binding.content_hash == item.content_hash:
                 audio_url = media_url(binding.audio_asset.storage_url)
                 media_versions["audio"] = [str(binding.pk), str(binding.audio_asset_id), binding.audio_asset.file_sha256]
-                last_revision = max(last_revision, binding.created_at, binding.audio_asset.created_at)
         if section == "listening" and not audio_url:
             raise BankNotReady("missing_audio")
         material_positions = (4, 5, 6, 7) if exam_format == "ibt" else (10,)
@@ -195,10 +167,6 @@ def _load_questions(set_id, section, exam_format, position=None, *, include_medi
                                  "correct_answer": item.correct_answer, "explanation": item.explanation,
                                  "points": 1 if exam_format == "ibt" else 2,
                                  "transcript": (transcript or item.stem) if listening else ""}
-        if include_media_revisions:
-            # Batch-only evidence from the assets actually used for this presentation.
-            result[item.position]["last_revision"] = last_revision
-            result[item.position]["media_hashes"] = {key: ids[-1] for key, ids in media_versions.items()}
     for start in pair_starts:
         if start in result:
             first, second = result[start]["snapshot"], result[start + 1]["snapshot"]

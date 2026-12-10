@@ -6,18 +6,17 @@ from django.db import connection, transaction
 from django.db.migrations.recorder import MigrationRecorder
 from django.utils import timezone
 
-from pbt.bank import BankNotReady, load_set, response_matches_version
+from pbt.bank import BankNotReady, load_set
 from pbt.models import AttemptItem, Exam
 from pbt.services import is_answered
 
-from .confirmed_responses import bind_confirmed_responses
 from .models import ItemStats
 from .rasch import fit_rasch
 
 
 def _read_responses(forms, as_of):
     # Select by recorded item ID even when Hub has since moved it to another set.
-    catalog = {q["source_item_id"]: (exam, i, q)
+    catalog = {q["source_item_id"]: (exam, i)
                for exam, questions in forms for i, q in enumerate(questions)}
     counts, correct_counts = Counter(), Counter()
     patterns = defaultdict(Counter)
@@ -26,8 +25,8 @@ def _read_responses(forms, as_of):
     attempts = AttemptItem.objects.filter(
         attempt__status="submitted", attempt__finalized_at__lt=as_of, is_correct__isnull=False,
     ).select_related("attempt").only(
-        "source_item_id", "snapshot", "correct_answer", "selected_option", "selected_order",
-        "is_correct", "attempt__started_at", "attempt__section", "attempt__exam_format",
+        "source_item_id", "snapshot", "selected_option", "selected_order", "is_correct",
+        "attempt__section", "attempt__exam_format",
     ).order_by("attempt_id", "position").iterator(chunk_size=500)
     for _, answers in groupby(attempts, key=lambda a: a.attempt_id):
         by_form = {}
@@ -35,12 +34,12 @@ def _read_responses(forms, as_of):
             pk = answer.source_item_id
             if pk not in catalog or not is_answered(answer):
                 continue
-            exam, i, question = catalog[pk]
+            exam, i = catalog[pk]
             if (exam.exam_format, exam.section) != (answer.attempt.exam_format, answer.attempt.section):
                 continue
             seen, correct = by_form.get(exam.pk, (0, 0))
             bit = 1 << i
-            if seen & bit or not response_matches_version(answer, question, answer.attempt.started_at):
+            if seen & bit:
                 continue
             seen |= bit
             counts[pk] += 1
@@ -61,10 +60,8 @@ def _save_form(questions, counts, correct_counts, patterns, as_of):
     calibrated_at = timezone.now()
     for i, question in enumerate(questions):
         pk = question["source_item_id"]
-        version = question["snapshot"]["_itemVersion"]
-        prior = existing.get(pk)
-        # A changed version must lose all previously calibrated parameters.
-        row = prior if prior and prior.item_version == version else ItemStats(pk=pk, item_version=version)
+        row = existing.get(pk) or ItemStats(pk=pk)
+        row.item_version = question["snapshot"]["_itemVersion"]
         if i in estimates:
             difficulty, sample_size = estimates[i]
             same_fit = (row.stats_as_of == as_of and row.irt_model == "1PL"
@@ -109,12 +106,11 @@ def rebuild_item_stats(as_of):
         forms = []
         for exam in Exam.objects.filter(section__in=["reading", "listening"]).order_by("id").iterator():
             try:
-                questions = load_set(exam.source_set_id, exam.section, exam.exam_format, include_media_revisions=True)
+                questions = load_set(exam.source_set_id, exam.section, exam.exam_format)
             except BankNotReady:
                 summary["unavailable_sets"] += 1
                 continue
             forms.append((exam, questions))
-        summary.update(bind_confirmed_responses(forms, as_of))
         counts, correct_counts, patterns = _read_responses(forms, as_of)
         summary["responses"] = sum(counts.values())
         for exam, questions in forms:

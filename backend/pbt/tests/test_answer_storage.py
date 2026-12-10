@@ -2,14 +2,16 @@ from datetime import timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
+from django.contrib.auth.models import Permission
 from django.db import connection, DatabaseError
 from django.test import Client, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from item_stats.models import ItemStats
 from question_bank.models import AudioAsset, Item, ItemAudioBinding
-from ..bank import BankNotReady, load_question, response_matches_version
+from ..bank import BankNotReady, load_question
 from ..models import Attempt, Exam
 from .test_core import BankFixtures
 
@@ -55,7 +57,7 @@ class AnswerStorageTests(BankFixtures, TransactionTestCase):
                                          content_type="application/json").status_code, 200)
         saved = attempt.items.get(position=1)
         self.assertNotEqual(saved.snapshot["_itemVersion"], current["version"])
-        ItemStats.objects.create(item_id=saved.source_item_id, item_version=saved.snapshot["_itemVersion"],
+        ItemStats.objects.create(item_id=saved.source_item_id, item_version="previous",
                                  correct_rate=75, response_count=4, stats_as_of=timezone.now())
         self.client.post(path + "submit/")
         with CaptureQueriesContext(connection) as queries:
@@ -64,7 +66,23 @@ class AnswerStorageTests(BankFixtures, TransactionTestCase):
         self.assertEqual(reviewed[0]["stats"]["correctRate"], 75)
         self.assertIsNone(reviewed[1]["stats"])
         self.reading.items.filter(position=1).update(correct_answer=3)
-        self.assertIsNone(self.client.get(path + "result/").json()["items"][0]["stats"])
+        revised = self.client.get(path + "result/").json()["items"][0]
+        self.assertEqual(revised["stats"], reviewed[0]["stats"])
+        self.assertEqual((revised["correctAnswer"], revised["isCorrect"]), (1, True))
+
+        self.user.is_staff = True
+        self.user.save(update_fields=["is_staff"])
+        self.user.user_permissions.add(Permission.objects.get(codename="view_itemstats"))
+        report = self.client.get(reverse("admin:item_stats_itemstats_changelist"), {"exam": self.exam.pk})
+        self.assertEqual(report.context["rows"][0]["stats"], revised["stats"])
+
+        replacement = uuid4()
+        self.reading.items.filter(position=1).update(item_id=replacement)
+        ItemStats.objects.create(item_id=replacement, item_version="replacement", response_count=19,
+                                 stats_as_of=timezone.now())
+        self.assertEqual(self.client.get(path + "result/").json()["items"][0]["stats"], reviewed[0]["stats"])
+        self.assertEqual(Client().get(path + "result/").status_code, 401)
+        self.assertEqual(self.member_client(plus=False).get(path + "result/").status_code, 404)
 
     def test_same_url_audio_replacement_and_unverified_clients(self):
         attempt, path = self.start(self.listen_exam)
@@ -76,13 +94,18 @@ class AnswerStorageTests(BankFixtures, TransactionTestCase):
         self.assertNotEqual(current["version"], original["version"])
         self.answer(self.client, path, 1, 2)
         saved = attempt.items.get(position=1)
-        question = load_question(self.listening.pk, "listening", "pbt", 1)
-        self.assertFalse(response_matches_version(saved, question, attempt.started_at))
-        # A legacy audio URL alone cannot prove which file was heard.
-        saved.snapshot = {k: v for k, v in saved.snapshot.items() if not k.startswith("_")}
-        self.assertFalse(response_matches_version(saved, question, attempt.started_at))
+        self.assertTrue(saved.snapshot["_versionUnconfirmed"])
+        ItemStats.objects.create(item_id=saved.source_item_id, item_version="previous", response_count=8,
+                                 stats_as_of=timezone.now())
+        self.client.post(path + "submit/")
+        self.assertEqual(self.client.get(path + "result/").json()["items"][0]["stats"]["responseCount"], 8)
 
-    def test_changed_shared_material_rejects_old_pair_token_and_excludes_mixed_resume(self):
+        # Legacy listening snapshots have no recorded item version.
+        saved.snapshot = {k: v for k, v in saved.snapshot.items() if not k.startswith("_")}
+        saved.save(update_fields=["snapshot"])
+        self.assertEqual(self.client.get(path + "result/").json()["items"][0]["stats"]["responseCount"], 8)
+
+    def test_changed_shared_material_rejects_old_pair_token_and_shows_stats_on_review(self):
         for exam, first in ((self.exam, 49), (self.exams[2], 23)):
             with self.subTest(format=exam.exam_format):
                 if exam.exam_format == "pbt":
@@ -104,10 +127,11 @@ class AnswerStorageTests(BankFixtures, TransactionTestCase):
                 self.assertEqual(self.client.put(url, {"selectedOption": 2, "version": None},
                                                  content_type="application/json").status_code, 200)
                 follower = attempt.items.get(position=first + 1)
-                canonical = load_question(exam.source_set_id, "reading", exam.exam_format, first + 1)
-                self.assertFalse(response_matches_version(follower, canonical, attempt.started_at))
+                self.assertTrue(follower.snapshot["_versionUnconfirmed"])
+                ItemStats.objects.create(item_id=follower.source_item_id, item_version="previous", response_count=7,
+                                         stats_as_of=timezone.now())
                 self.client.post(path + "submit/")
-                self.assertIsNone(self.client.get(path + "result/").json()["items"][first]["stats"])
+                self.assertEqual(self.client.get(path + "result/").json()["items"][first]["stats"]["responseCount"], 7)
 
     def test_replaced_group_leader_audio_changes_follower_version_at_same_url(self):
         for exam, first in ((self.listen_exam, 49), (self.exams[3], 15)):

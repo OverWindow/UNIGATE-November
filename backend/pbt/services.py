@@ -2,8 +2,8 @@ from django.db import DatabaseError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from item_stats.services import exam_stats_for_versions
-from .bank import BankNotReady, load_set, mixed_group_positions, public_version, response_matches_version
+from item_stats.services import exam_stats_for_items
+from .bank import BankNotReady, load_set, mixed_group_positions, public_version
 from .formats import EXAM_FORMATS
 from .models import AttemptItem
 from .result_delivery import feedback_state, has_result_access
@@ -24,33 +24,27 @@ def is_answered(item):
     return item.selected_option is not None
 
 
-def display_items(attempt, for_results=False):
+def display_items(attempt):
     items = list(attempt.items.all())
     count = EXAM_FORMATS[attempt.exam_format]["question_count"]
     refresh_banners = attempt.exam_format == "ibt" and attempt.section == "reading"
     if len(items) == count or any(not item.snapshot.get("_answerOnly") for item in items):
-        if not (refresh_banners or for_results):
-            return items, {}
+        if not refresh_banners:
+            return items
         # Complete snapshots remain reviewable when the source set is unavailable.
         try:
             with transaction.atomic():
                 questions = load_set(attempt.exam.source_set_id, attempt.section, attempt.exam_format)
         except (BankNotReady, DatabaseError):
-            return items, {}
+            return items
     else:
         saved = {item.position: item for item in items}
         questions = load_set(attempt.exam.source_set_id, attempt.section, attempt.exam_format)
         items = [saved[q["position"]] if q["position"] in saved else AttemptItem(
             attempt=attempt, is_correct=False if attempt.status == "submitted" else None, **q,
         ) for q in questions]
-    current = {q["position"]: q for q in questions}
-    versions = {}
-    if for_results:
-        for item in items:
-            question = current.get(item.position)
-            if question and response_matches_version(item, question, attempt.started_at):
-                versions[item.position] = (item.source_item_id, question["snapshot"]["_itemVersion"])
     if refresh_banners:
+        current = {q["position"]: q for q in questions}
         for item in items:
             if item.pk is None or item.position not in (4, 5, 6, 7):
                 continue
@@ -64,7 +58,7 @@ def display_items(attempt, for_results=False):
                     == {k: v for k, v in question["snapshot"].items() if not k.startswith("_") and k != "materialUrl"}):
                 # Only the response uses the new image; never save over the snapshot.
                 item.snapshot = {**item.snapshot, "materialUrl": question["snapshot"]["materialUrl"], "_itemVersion": None}
-    return items, versions
+    return items
 
 
 def finalize(attempt, force=False):
@@ -108,12 +102,11 @@ def attempt_data(attempt, include_items=False, results=False, request=None):
         data["feedback"] = feedback_state(attempt)
     if include_items:
         data["items"] = []
-        items, versions = display_items(attempt, for_results=results)
-        mixed = mixed_group_positions(items)
-        for item in items:
-            if item.position in mixed and not (results and item.snapshot.get("_confirmedStatsVersion")):
-                versions.pop(item.position, None)
-        stats = exam_stats_for_versions(dict(versions.values())) if versions else {}
+        items = display_items(attempt)
+        if results:
+            stats = exam_stats_for_items([item.source_item_id for item in items])
+        else:
+            mixed = mixed_group_positions(items)
         for item in items:
             question = {k: v for k, v in item.snapshot.items() if not k.startswith("_")}
             question.update(position=item.position, selectedOption=item.selected_option)
@@ -127,6 +120,6 @@ def attempt_data(attempt, include_items=False, results=False, request=None):
             if results:
                 question.update(correctAnswer=item.correct_answer, explanation=item.explanation,
                                 transcript=item.transcript, isCorrect=item.is_correct, points=item.points,
-                                stats=stats.get(item.source_item_id) if item.position in versions else None)
+                                stats=stats.get(item.source_item_id))
             data["items"].append(question)
     return data

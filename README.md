@@ -1395,48 +1395,37 @@ $env:DJANGO_ENV = 'development'
 
 ### PBT·IBT 문항별 정답률과 1PL 난이도
 
-TOPIQ의 읽기·듣기 결과 복기 화면은 `public.item_stats`에 저장한 최신 통계를 읽습니다.
-정답률은 해당 버전의 정답 수를 완료 응답 수로 나눈 백분율입니다. 연습·실전의 제출된 회차를 포함합니다.
+TOPIQ의 읽기·듣기 결과 복기와 관리자 문항 IRT 현황은 원본 문항 ID(UUID)로 `public.item_stats`의 최신 통계를 조회합니다.
+배치는 연습·실전에서 제출과 채점을 마친 답안을 `pbt_attempt_items.source_item_id`로 집계합니다.
+같은 문항 ID로 지문·보기·정답·이미지·음원이나 묶음이 바뀌어도 과거 답안을 포함합니다. 같은 번호에 다른 ID의 문항을 넣으면 두 문항의 통계는 분리됩니다.
+정답률은 해당 문항의 완료 응답 중 제출 당시 정답으로 채점된 응답의 비율입니다.
 답 변경은 회차당 마지막 답 한 건, 다시 제출한 별도 회차는 새 응답 한 건으로 셉니다.
 무응답·취소·미완성 문장 배열은 제외합니다. 완료 응답이 없으면 정답률은 NULL이고 응답 수는 0입니다.
 
 응시 중에 받은 문항 버전은 기존 답 저장 요청에 함께 전송합니다. 첫 답을 저장하기 전에 내용이 바뀌면
 서버가 `409 question_changed`를 반환하고 화면에서 문항을 다시 불러옵니다. 버전에는 지문·보기·정답 및
 실제로 표시한 이미지·음원의 식별 정보가 반영됩니다. 같은 URL에서 파일을 교체할 때 Hub는 자산 ID 또는 파일 해시를
-함께 갱신해야 합니다. 이전 응답 중 텍스트 문항은 저장된 화면·정답이 일치하고 응시 시작이 현 개정 시각 이후일 때
-사용합니다. 공통 지문·음원을 쓰는 묶음 문항은 응시 화면에서 함께 본 묶음까지 버전이 일치해야 합니다.
-묶음 버전이 없는 과거 응답, 바이트 버전을 입증할 수 없는 과거 음원·이미지 응답과 버전 확인 없이 새로 저장된 답은 제외합니다.
-운영자가 당시 내용과 현 버전이 같음을 확인한 PBT 문항에는 다음 기준을 적용합니다.
-
-| 대상 | 확인 시각 (KST) | 버전 확인에 사용하는 자료 |
-| --- | --- | --- |
-| 읽기 전 회차 10번·19~24번·42~50번 | 2026-12-04 02:27:41 | 10번 자료 이미지의 파일 해시와 공통 지문 묶음의 개정 시각 |
-| 듣기 전 회차 1~50번 | 2026-12-05 02:16:31 | 문항별 음원, 묶음 문항의 공통 음원, 그림 보기 문항의 각 이미지 버전 |
-
-영역별 확인 시각까지 실제 답을 선택하고 제출·채점을 마친 과거 답안에서 원본 문항 ID·번호·정답을 대조합니다.
-듣기 음원이나 그림 보기의 파일명이 해시를 포함하지 않고 주소가 바뀐 경우, 문제은행의 이전 연결 이력에서 해당 주소의 파일 해시가 현재 파일과 일치하는지 확인합니다. 한 주소에서 서로 다른 파일이 확인되면 그 답안은 제외합니다.
-버전이 없거나 당시 클라이언트가 확인하지 못한 동일 버전의 답안에는 `pbt_attempt_items.snapshot`에 집계용 버전을 한 번 기록합니다.
-답안은 해당 버전의 완료 응답 수·정답률과 1PL 추정에 포함됩니다. 이후 문항 또는 묶음의 버전이 바뀌면 새 버전의 통계에서 제외됩니다.
+함께 갱신해야 합니다. 문항 버전을 기록하거나 확인할 수 없었던 과거 응답도 문항 ID와 완료·채점 조건을 충족하면 집계합니다.
 단어 퀴즈는 기존 채점 API와 로컬 DB에서 저장된 응답원이 확인되지 않아 이 배치의 대상에서 제외합니다.
 
 1PL은 시험지별로 함께 응답된 문항 중 상호 연결된 문항군에서 Rasch 조건부 최대우도로 추정합니다.
 각 문항군의 평균 난이도는 0이며 값이 클수록 그 문항군 안에서 어렵습니다. 시험지나 문항군이 다른 값에는 공통 척도가 없습니다.
 조건부 추정에 정보를 주는 회차가 문항당 10건 이상이고 유한한 해로 수렴해야 난이도를 저장합니다.
-최초 추정이 어려우면 정답률만 표시하고, 이후 실패하면 같은 버전의 마지막 성공값·표본 수·성공 시각을 함께 유지합니다.
+최초 추정이 어려우면 정답률만 표시하고, 이후 실패하면 같은 문항 ID의 마지막 성공값·표본 수·성공 시각을 함께 유지합니다.
 
-| DB 변경 | 용도 |
+| 기존 DB 컬럼 | 용도 |
 | --- | --- |
-| 신규 `public.item_stats.item_id` (UUID PK), `item_version` | 응답에 기록된 원본 UUID와 현재 개정본을 연결. 문항당 한 행 |
+| `public.item_stats.item_id` (UUID PK), `item_version` | 원본 문항 ID당 통계 한 행. `item_version`은 마지막 집계 시점의 문항 버전 |
 | `correct_rate`, `response_count`, `stats_as_of` | 관측 정답률(소수 둘째 자리), 완료 응답 수, 집계 마감 시각 |
 | `irt_model`, `irt_difficulty`, `irt_response_count`, `irt_calibrated_at` | 마지막 성공 모형·난이도·추정에 사용한 응답 수·성공 시각 |
 | `irt_discrimination`, `irt_guessing` | 후속 모형용 nullable 컬럼. 1PL에서는 둘 다 NULL |
-| 기존 `public.pbt_attempts.finalized_at` 추가 | 서버의 채점 확정 시각. 진행 중에는 NULL, 전환 당시 이미 제출된 응시는 마이그레이션 시각 |
+| `public.pbt_attempts.finalized_at` | 서버의 채점 확정 시각. 진행 중에는 NULL, 전환 당시 이미 제출된 응시는 마이그레이션 시각 |
 
 **적용과 예약 실행**
 
-1. 로컬은 사용자가 새 백엔드를 시작하기 전에 `backend/`에서 `.\.venv\Scripts\python.exe manage.py migrate`를 수동 실행합니다.
-   운영은 기존 백엔드 배포 시 `deploy/start.sh`의 `migrate --noinput`이 자동 적용합니다. TOPIQ 프론트엔드도 함께 배포합니다.
-2. 운영 단일 백엔드 컨테이너에 런타임 환경 변수 `ITEM_STATS_SCHEDULE_ENABLED=1`을 설정하고 재배포합니다.
+1. ID 기준 집계 전환은 백엔드 배포로 적용되며 추가 마이그레이션은 없습니다. 통계 기능을 처음 설치할 때는 사용자가 로컬 `backend/`에서 백엔드 시작 전에 `.\.venv\Scripts\python.exe manage.py migrate`를 수동 실행합니다.
+   운영에서는 기존 `deploy/start.sh`가 배포 시 `migrate --noinput`을 자동 실행합니다.
+2. 자동 집계를 사용하려면 운영 단일 백엔드 컨테이너에 런타임 환경 변수 `ITEM_STATS_SCHEDULE_ENABLED=1`을 설정하고 재배포합니다.
    기본값은 0입니다. 기존 Supercronic이 매일 **02:00 Asia/Seoul**에 `/app/backend`에서
    `python manage.py rebuild_item_stats`를 자동 실행합니다. 03:00 백업은 기존 `DB_BACKUP_SCHEDULE_ENABLED` 설정을 따릅니다.
 3. 수동 재실행도 운영 컨테이너의 `/app/backend`에서 `python manage.py rebuild_item_stats`입니다.
@@ -1449,19 +1438,18 @@ TOPIQ의 읽기·듣기 결과 복기 화면은 `public.item_stats`에 저장한
    동시 실행과 이미 게시한 마감보다 과거로 되돌리는 실행은 거부합니다. 출력의 문항 수·응답 수·추정 수 및
    `unavailable_sets`(원본을 읽을 수 없어 건너뛴 시험지 수)를 확인합니다.
 
-PBT 읽기·듣기 과거 응답을 즉시 소급 반영하려면 새 백엔드 배포 후 운영 컨테이너의 `/app/backend`에서
+PBT·IBT 읽기·듣기 과거 응답을 문항 ID 기준으로 즉시 반영하려면 백엔드 배포 후 운영 컨테이너의 `/app/backend`에서
 `python manage.py rebuild_item_stats --as-of "$(date -Iseconds)"`를 한 번 수동 실행합니다. 예약 집계가 활성화된 운영 환경에서는 배포 후 다음 02:00 KST에 자동 반영됩니다.
-출력의 `confirmed_reading_responses`와 `confirmed_listening_responses`는 이번 실행에서 집계용 버전을 처음 기록한 읽기·듣기 답안 수입니다.
-같은 마감으로 재실행해도 각 응답은 한 번만 집계됩니다. 이 작업은 기존 답안의 JSON과 `item_stats` 데이터를 갱신합니다. API·DB 스키마 변경은 없습니다.
+같은 마감으로 재실행해도 각 응답은 한 번만 집계됩니다. 배치는 기존 답안과 당시 채점 결과를 읽고 `public.item_stats`의 통계 행만 갱신합니다. API·DB 스키마 변경은 없습니다.
 
 기존 `GET /api/{pbt,ibt}/attempts/{id}/result/`는 접근 권한 확인 후 문항 배열의 `stats`에
 `correctRate`, `responseCount`, `statsAsOf`, `irtModel`, `irtDifficulty`, `irtResponseCount`, `irtCalibratedAt`을 담습니다.
-현재 버전과 일치하는 통계 행이 없으면 `stats`는 NULL입니다. 기존 `PUT /api/{pbt,ibt}/attempts/{id}/answers/{position}/`은
+복기 문항의 원본 ID에 해당하는 통계 행이 없으면 `stats`는 NULL입니다. 기존 `PUT /api/{pbt,ibt}/attempts/{id}/answers/{position}/`은
 화면에서 받은 `version`을 선택 필드로 받습니다. 신규 HTTP 경로는 없습니다.
 통계가 복기 화면에 처음 보이면 GA4 `view_item_stats`를 한 번 보냅니다. 이벤트에는 시험 형식·영역과
 응시 UUID를 제거한 공통 페이지 경로를 사용하고 개인의 선택 답·점수·통계값은 전송하지 않습니다.
 배치와 화면 조회는 `topik_bank`를 읽기 전용으로 사용합니다. 격리된 PostgreSQL 테스트 연결에서
-`backend/`의 `.\.venv\Scripts\python.exe manage.py test item_stats pbt --noinput`으로 검증할 수 있습니다.
+`backend/`의 `.\.venv\Scripts\python.exe manage.py test item_stats pbt.tests.test_answer_storage pbt.tests.test_banner_images config.tests.test_admin_ui.AdminItemStatsTests --noinput`으로 집계와 성적표·관리자 조회를 검증할 수 있습니다.
 
 #### TOPIK II 읽기 1회차 IRT 초기값
 
@@ -1469,7 +1457,7 @@ PBT 읽기·듣기 과거 응답을 즉시 소급 반영하려면 새 백엔드 
 
 대상 시험지가 문제은행에 준비된 상태에서 로컬은 배포 버전의 `backend/`에서 `.\.venv\Scripts\python.exe manage.py migrate`를 수동 실행합니다. 운영은 다음 백엔드 배포 시 `/app/backend`에서 기존 `deploy/start.sh`의 `python manage.py migrate --noinput`이 한 번 적용합니다. 마이그레이션에는 문항별 집계값과 버전 해시만 들어 있습니다.
 
-현재 문항 버전이 일치하고 IRT가 비어 있는 행만 채우며, 마이그레이션 출력에서 실제 적용 건수를 확인할 수 있습니다. 기존 정답률·실서비스 응답 수·집계 시각은 보존합니다. 새 통계 행은 실서비스 응답 0건·정답률 NULL로 시작합니다. 문제은행 또는 대상 시험지가 준비되지 않은 DB는 이 마이그레이션을 건너뛰며, 이후 시험지를 추가해도 소급 실행되지 않습니다. 정기 배치는 같은 버전에서 새 추정에 성공하면 초기값을 교체합니다. 역방향 마이그레이션은 최초 적재 상태인 IRT 값만 해제하고 이후 추정값과 응답 통계는 보존합니다.
+이 초기값 마이그레이션은 문항 버전이 일치하고 IRT가 비어 있는 행만 채우며, 출력에서 실제 적용 건수를 확인할 수 있습니다. 기존 정답률·실서비스 응답 수·집계 시각은 보존합니다. 새 통계 행은 실서비스 응답 0건·정답률 NULL로 시작합니다. 문제은행 또는 대상 시험지가 준비되지 않은 DB는 이 마이그레이션을 건너뛰며, 이후 시험지를 추가해도 소급 실행되지 않습니다. 정기 배치는 같은 문항 ID로 새 추정에 성공하면 초기값을 교체합니다. 역방향 마이그레이션은 최초 적재 상태인 IRT 값만 해제하고 이후 추정값과 응답 통계는 보존합니다.
 
 ### 기존 비회원 응시 기록의 결과 이메일·별점·사후 설문
 

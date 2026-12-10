@@ -15,14 +15,14 @@ from pbt.bank import BankNotReady, load_set
 from pbt.models import Exam
 
 from .models import ItemStats
-from .services import exam_stats_for_versions
+from .services import exam_stats_for_items
 
 
 STATUS_LABELS = {
     "calibrated": "추정값 있음",
     "unestimated": "미추정",
     "no_responses": "응답 없음",
-    "pending": "현 버전 미집계",
+    "pending": "미집계",
 }
 FORMAT_LABELS = dict(Exam._meta.get_field("exam_format").choices)
 SECTION_LABELS = dict(Exam._meta.get_field("section").choices)
@@ -56,7 +56,7 @@ def _item_rows(items, stats_by_item):
 
 def _exam_reports(exams, *, include_rows=False):
     forms = []
-    versions = {}
+    item_ids = set()
     for exam in exams:
         try:
             with transaction.atomic():
@@ -67,11 +67,11 @@ def _exam_reports(exams, *, include_rows=False):
         items = []
         for question in questions:
             item_id = question["source_item_id"]
-            versions[item_id] = question["snapshot"]["_itemVersion"]
+            item_ids.add(item_id)
             items.append((question["position"], item_id))
         forms.append((exam, items))
 
-    stats_by_item = exam_stats_for_versions(versions)
+    stats_by_item = exam_stats_for_items(item_ids)
     for exam, items in forms:
         rows = _item_rows(items or (), stats_by_item)
         has_live_stats = any(row["live_as_of"] for row in rows)
@@ -102,7 +102,7 @@ def _exam_overview(filters, page_number):
 
     count_field = COVERAGE_COUNTS.get(filters.get("coverage"))
     if count_field:
-        # Coverage depends on current item versions across all matching exams.
+        # Filter by coverage before paginating the matching exams.
         matching = sorted(
             (report for report in _exam_reports(exams) if report[count_field] > 0),
             key=lambda report: report["calibrated_count"] == 0,
