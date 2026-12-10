@@ -9,6 +9,8 @@ from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_POST
 from google.auth.exceptions import GoogleAuthError, TransportError
 
+from config.crawlers import is_meta_external_agent
+
 from .email_verification import read_verification_token
 from .forms import NicknameForm, normalize_email, users_for_email
 from .google_identity import CHALLENGE_TTL, PENDING_TTL, pending_flow, verify_credential
@@ -25,6 +27,8 @@ def restart_response():
 @require_POST
 @rate_limit_errors
 def start(request):
+    if is_meta_external_agent(request):
+        return api_response({"error": "crawler_blocked"}, status=403)
     if not settings.GOOGLE_CLIENT_ID:
         return api_response({"enabled": False})
     if request.user.is_authenticated:

@@ -111,6 +111,7 @@ CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"
 CSRF_FAILURE_VIEW = "accounts.views.csrf_failure"
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.crawlers.block_admin_crawler",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "config.cors.SurveyCorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

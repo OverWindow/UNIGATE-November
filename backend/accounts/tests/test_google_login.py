@@ -7,7 +7,7 @@ from uuid import uuid4
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from google.auth import crypt, jwt
 
@@ -20,6 +20,36 @@ from .test_core import AuthClientMixin, FAST_HASHERS, PASSWORD, signup_survey_in
 BASE = "/api/auth/google/"
 CLIENT = "fixture.apps.googleusercontent.com"
 EMAIL = "learner@example.invalid"
+
+
+@override_settings(GOOGLE_CLIENT_ID=CLIENT, SESSION_ENGINE="django.contrib.sessions.backends.signed_cookies")
+class GoogleStartUserAgentTests(AuthClientMixin, SimpleTestCase):
+    browser = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+               "(KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36")
+
+    def setUp(self):
+        self.client, self.token = self.csrf_client()
+
+    def start(self, user_agent):
+        return self.client.post(BASE + "start/", {}, content_type="application/json",
+                                HTTP_X_CSRFTOKEN=self.token, HTTP_USER_AGENT=user_agent)
+
+    def test_meta_externalagent_is_forbidden_before_session_or_rate_limit_writes(self):
+        crawler = (self.browser + " (compatible; meta-externalagent/1.1 "
+                   "(+https://developers.facebook.com/docs/sharing/webmasters/crawler))")
+        for agent in (crawler, "Meta-ExternalAgent"):
+            with self.subTest(agent=agent):
+                response = self.start(agent)
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.json(), {"error": "crawler_blocked"})
+                self.assertFalse(response.wsgi_request.session.modified)
+
+    @patch("accounts.google_views.record_attempt", return_value=0)
+    def test_browser_gets_nonce_after_rate_limit_check(self, record_attempt):
+        response = self.start(self.browser)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["nonce"], self.client.session["google_challenge"]["nonce"])
+        record_attempt.assert_called_once()
 
 
 @override_settings(GOOGLE_CLIENT_ID=CLIENT, PASSWORD_HASHERS=FAST_HASHERS)
