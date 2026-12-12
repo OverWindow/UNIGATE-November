@@ -35,6 +35,13 @@
       padding: .625rem .75rem; border-bottom: 1px solid var(--irt-line); text-align: right; white-space: nowrap;
     }
     .irt-table th:first-child, .irt-detail td:nth-child(2), .irt-detail th:nth-child(2) { text-align: left; }
+    .irt-state::before {
+      content: ""; display: inline-block; width: .55rem; height: .55rem; margin-right: .45rem;
+      border-radius: 50%; background: var(--irt-muted); vertical-align: .08em;
+    }
+    .irt-state-calibrated::before { background: #16a34a; }
+    .irt-state-extreme::before { background: #f97316; }
+    .irt-state-unestimated::before { background: #eab308; }
     .irt-table thead { background: var(--color-base-50); }
     .dark .irt-table thead { background: var(--color-base-800); }
     .irt-table caption { text-align: left; padding-bottom: .5rem; font-weight: 600; }
@@ -91,7 +98,7 @@
                 {% for row in rows %}
                   <tr>
                     <th scope="row">{{ row.position }}번</th>
-                    <td>{{ row.status_label }}</td>
+                    <td class="irt-state irt-state-{{ row.status_class }}">{{ row.status_label }}{% if row.reason %} ({{ row.reason }}){% endif %}</td>
                     <td>{% if row.stats.irtDifficulty != None %}{{ row.stats.irtDifficulty|floatformat:2 }}{% else %}—{% endif %}</td>
                     <td>{% if row.stats.irtResponseCount != None %}{{ row.stats.irtResponseCount }}{% else %}—{% endif %}</td>
                     <td>{% if row.live_as_of %}{{ row.stats.responseCount }}{% else %}—{% endif %}</td>

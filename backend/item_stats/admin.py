@@ -15,6 +15,7 @@ from pbt.bank import BankNotReady, load_set
 from pbt.models import Exam
 
 from .models import ItemStats
+from .rasch import MIN_INFORMATIVE_RESPONSES
 from .services import exam_stats_for_items
 
 
@@ -32,6 +33,21 @@ EXAMS_PER_PAGE = 5
 EMPTY_LIVE_CUTOFF = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
+def _status_detail(status, stats):
+    if status != "unestimated":
+        return status, ""
+
+    count = stats["responseCount"]
+    # Rates round half up to 0.01%. At 20,000 responses one miss can round to 100%.
+    if stats["correctRate"] == 100 and count < 20_000:
+        return "extreme", "전원 정답"
+    if stats["correctRate"] == 0 and count <= 20_000:
+        return "extreme", "전원 오답"
+    if count < MIN_INFORMATIVE_RESPONSES:
+        return status, "응답 부족"
+    return status, "기타 추정 조건 미충족"
+
+
 def _item_rows(items, stats_by_item):
     rows = []
     for position, item_id in items:
@@ -47,8 +63,10 @@ def _item_rows(items, stats_by_item):
                 status = "calibrated"
             if stats["irtCalibratedAt"]:
                 calibrated_at = localtime(datetime.fromisoformat(stats["irtCalibratedAt"]))
+        status_class, reason = _status_detail(status, stats)
         rows.append({
             "position": position, "status": status, "status_label": STATUS_LABELS[status],
+            "status_class": status_class, "reason": reason,
             "stats": stats, "live_as_of": live_as_of, "calibrated_at": calibrated_at,
         })
     return rows

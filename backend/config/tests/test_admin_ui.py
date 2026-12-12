@@ -528,6 +528,38 @@ class AdminItemStatsTests(TestCase):
         self.assertContains(page, "집계 전")
         self.assertNotContains(page, "1970-01-01")
         self.assertContains(page, "5.25")
+        self.assertContains(page, '<td class="irt-state irt-state-calibrated">추정값 있음</td>', count=3, html=True)
+        self.assertContains(page, '<td class="irt-state irt-state-no_responses">응답 없음</td>', html=True)
+        self.assertContains(page, '<td class="irt-state irt-state-pending">미집계</td>', html=True)
+
+    @patch("item_stats.admin.load_set")
+    def test_unestimated_reasons_keep_one_filter_and_preserve_totals(self, load_set):
+        cases = [
+            (13, 100, "extreme", "전원 정답"),
+            (22, 100, "extreme", "전원 정답"),
+            (3, 0, "extreme", "전원 오답"),
+            (9, 55.56, "unestimated", "응답 부족"),
+            (10, 80, "unestimated", "기타 추정 조건 미충족"),
+            (20_000, 100, "unestimated", "기타 추정 조건 미충족"),
+            (20_001, 0, "unestimated", "기타 추정 조건 미충족"),
+        ]
+        questions = [self.questions[0]]
+        for position, (count, rate, _, _) in enumerate(cases, start=2):
+            item = ItemStats.objects.create(
+                pk=uuid4(), item_version="current", stats_as_of=self.cutoff, response_count=count, correct_rate=rate,
+            )
+            questions.append({"position": position, "source_item_id": item.pk})
+        load_set.return_value = questions
+
+        page = self.client.get(self.url, {"exam": self.exam.pk, "status": "unestimated"})
+        self.assertEqual(page.context["responded_count"], len(questions))
+        self.assertEqual(page.context["calibrated_count"], 1)
+        self.assertEqual(page.context["total_count"], len(questions))
+        rows = page.context["rows"]
+        self.assertEqual([(row["status_class"], row["reason"]) for row in rows],
+                         [(style, reason) for _, _, style, reason in cases])
+        for _, _, style, reason in cases:
+            self.assertContains(page, f'<td class="irt-state irt-state-{style}">미추정 ({reason})</td>', html=True)
 
     @patch("item_stats.admin.load_set")
     def test_status_filter_preserves_exam_totals_and_loads_only_the_selected_set(self, load_set):
