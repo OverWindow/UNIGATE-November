@@ -7,6 +7,7 @@ export interface AuthUser {
   email: string;
   nickname: string;
   plusEndsAt: string | null;
+  isDemo?: boolean;
   hasUsablePassword?: boolean;
 }
 
@@ -73,9 +74,12 @@ function parseUser(value: unknown): AuthUser {
   }
   const end = "plusEndsAt" in value ? value.plusEndsAt : null;
   return { id: value.id, email: value.email, nickname: value.nickname,
+    isDemo: "isDemo" in value && value.isDemo === true,
     hasUsablePassword: "hasUsablePassword" in value && typeof value.hasUsablePassword === "boolean" ? value.hasUsablePassword : undefined,
     plusEndsAt: typeof end === "string" && Number.isFinite(Date.parse(end)) ? end : null };
 }
+
+let pendingSession: { startedAt: number; result: Promise<AuthUser | null> } | undefined;
 
 async function post(path: string, body: object): Promise<Record<string, unknown> | null> {
   const response = await withCsrfToken(AuthError, token => request(path, {
@@ -83,6 +87,8 @@ async function post(path: string, body: object): Promise<Record<string, unknown>
     headers: { "Content-Type": "application/json", "X-CSRFToken": token },
     body: JSON.stringify(body),
   }));
+  // A successful authentication request can change the session cookie.
+  if (response.ok) pendingSession = undefined;
   if (response.status === 204) return null;
   const data = await readJson(response);
   if (!response.ok) {
@@ -100,11 +106,22 @@ async function post(path: string, body: object): Promise<Record<string, unknown>
   return data;
 }
 
-export async function getSession(): Promise<AuthUser | null> {
+async function readSession(): Promise<AuthUser | null> {
   const response = await request("/api/auth/me/");
   if (response.status === 401) return null;
   if (!response.ok) throw new AuthError("server_error", response.status);
   return parseUser((await readJson(response)).user);
+}
+
+export function getSession(notBefore = 0): Promise<AuthUser | null> {
+  // An expiry check must not reuse a request sent before the deadline.
+  if (pendingSession && pendingSession.startedAt >= notBefore) return pendingSession.result;
+  const startedAt = Date.now();
+  const result = readSession().finally(() => {
+    if (pendingSession?.result === result) pendingSession = undefined;
+  });
+  pendingSession = { startedAt, result };
+  return result;
 }
 
 export async function signIn(email: string, password: string): Promise<AuthUser> {

@@ -4,6 +4,29 @@
 단일 페이지에서 안내 콘텐츠, 비용 비교, 대학 갤러리와 통계 팝업을 제공하고, PDF 신청 정보를 PostgreSQL에 저장합니다.
 PDF 파일은 운영자가 나중에 수동으로 보냅니다. 이 랜딩페이지에는 자동 다운로드·메일 발송·회원가입·이용자 로그인·결제·백그라운드 작업이 없습니다. 별도 TOPIQ의 인증 기능은 공유 백엔드에 유지합니다.
 
+## TOPIQ 외부 시연용 데모 계정
+
+### 발급과 기간 수정
+
+1. 백엔드 `/admin/`에서 **회원·크레딧 → 데모 계정 → 추가**를 엽니다. 발급에는 `accounts.add_demoaccess`, `auth.add_user`, `accounts.add_credittransaction` 권한이 필요합니다. 목록 조회에는 `accounts.view_demoaccess` 또는 `accounts.change_demoaccess`, 수정에는 `accounts.change_demoaccess`가 필요합니다.
+2. 시연자별로 새 로그인 이메일, 발급 용도, 만료 날짜·시각(한국시간), 임시 비밀번호와 확인 값을 입력합니다. 기본 만료는 7일 후이며 저장 즉시 시작합니다. 기존 회원 이메일은 사용할 수 없습니다. 계정과 500크레딧이 한 번에 생성됩니다.
+3. 시연자는 TOPIQ 로그인 화면에서 전달받은 이메일과 비밀번호를 사용합니다. 자동 발송은 없습니다. 임시 비밀번호는 안전한 방법으로 개별 전달하고 문서나 저장소에 남기지 않습니다. 계정 메뉴에서 만료 일시를 확인할 수 있습니다.
+4. 기한을 줄이거나 늘리려면 데모 계정 목록에서 해당 계정을 열어 만료 일시를 수정합니다. **계정 활성화**를 해제하면 이용이 중지됩니다. 만료 또는 정지된 계정을 다시 열 때는 활성화를 선택하고 미래의 만료 일시와 새 임시 비밀번호를 입력합니다. 기존 세션은 무효화되고 학습 기록과 잔액은 유지됩니다. 크레딧은 다시 지급되지 않습니다.
+
+### 이용 범위
+
+- PBT·IBT와 단어장의 Plus 콘텐츠를 이용할 수 있습니다. AI 쓰기는 실제 평가 서비스를 사용하며 기존 차감 기준(세트당 100크레딧)과 평가 한도가 적용됩니다. 구매, 구독, 무료체험, 환불, 비밀번호 변경·재설정, Google 연결은 제한됩니다.
+- 서버는 다음 회원 API 요청에서 변경된 기한을 검사합니다. 열려 있는 화면은 창으로 돌아오거나 기존 만료 시각에 세션을 다시 확인합니다. 이미 시작된 AI 평가 요청은 계속 처리될 수 있습니다.
+- 관리자 대시보드의 신규 회원·응시·쓰기·문항 응답 집계와 문항 정답률·난이도 집계에서는 만료 이후에도 데모 기록을 제외합니다. 관리자 상세 목록에는 원본 기록이 남습니다. TOPIQ는 데모로 확인된 세션의 GA4 전송을 차단합니다. 로그인 전 익명 방문은 구분할 수 없습니다.
+
+### 적용과 검증
+
+신규 공개 API는 없습니다. 기존 로그인과 회원 정보 응답의 `user.isDemo`로 구분하고 데모의 `plusEndsAt`은 데모 만료 일시입니다. `accounts.0016_demo_access`에서 `accounts_demo_access` 테이블을 추가합니다. `user_id`는 회원과 연결하는 기본키, `label`은 발급 용도, `created_at`과 `expires_at`은 발급·만료 시각입니다. 기존 테이블의 컬럼은 변경하지 않습니다.
+
+로컬에서는 코드를 받은 후 서버 시작 전에 사용자가 `backend/`에서 `.\.venv\Scripts\python.exe manage.py migrate`를 한 번 직접 실행해 미적용 마이그레이션을 반영합니다. 운영은 기존 `backend/deploy/start.sh`가 Gunicorn 시작 전에 자동으로 적용합니다. 계정은 관리자가 필요할 때 직접 발급합니다. 별도 관리 명령이나 예약 작업은 없습니다.
+
+개발 환경 검증은 `backend/`에서 `.\.venv\Scripts\python.exe manage.py test accounts.tests.test_demo_access accounts.tests.test_demo_admin item_stats.tests.test_batch --noinput`으로 실행합니다. Django 테스트는 별도 테스트 DB를 생성·삭제합니다. `frontend-TOPIQ/`에서는 `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`로 확인합니다.
+
 ## TOPIQ Google 로그인
 
 TOPIQ는 Google Identity Services 팝업에서 받은 ID 토큰을 Django에서 검증하고 기존 로그인 세션을 발급합니다. 기존 이메일 회원은 TOPIQ 비밀번호를 확인한 뒤 연결합니다. 신규 회원은 닉네임·학습 설문·개인정보 동의를 제출하면 가입 크레딧 100개를 받습니다. Google에서 이메일 소유권을 확인할 수 없는 주소는 가입을 시작한 브라우저에서 TOPIQ 인증 메일 링크를 열어야 합니다. [네트워크 흐름도](docs/google-login-flow.md)

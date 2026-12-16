@@ -10,7 +10,8 @@ import { vocabularyContent } from "@/lib/vocabulary/vocabulary-content";
 import { localizedPath } from "@/lib/locale-path";
 
 export default function VocabularyQuiz({ id }: { id: string }) {
-  const { language, user } = useApp();
+  const { language, user, status } = useApp();
+  const access = user?.isDemo ? "demo" : user?.plusEndsAt;
   const t = vocabularyContent[language];
   const [data, setData] = useState<QuizData | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -29,18 +30,20 @@ export default function VocabularyQuiz({ id }: { id: string }) {
   const feedback = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const controller = new AbortController();
     setData(null); setError(null); setQuestions([]); setIndex(0); setSelected(null);
     setAnswer(null); setWrong([]); setReviewing(false); setCheckError(null); setChecking(false);
+    if (status === "loading") return;
     if (!/^[1-9]\d{0,18}$/.test(id)) {
       setError(new VocabularyError("not_found", 404));
       return;
     }
-    void vocabularyRequest<QuizData>(`sets/${id}/questions/`, controller.signal).then(result => {
-      if (!controller.signal.aborted) { setData(result); setQuestions(result.questions); }
-    }).catch(cause => { if (!controller.signal.aborted) setError(cause); });
+    const controller = new AbortController();
+    void Promise.resolve().then(() => vocabularyRequest<QuizData>(`sets/${id}/questions/`, controller.signal))
+      .then(result => {
+        if (!controller.signal.aborted) { setData(result); setQuestions(result.questions); }
+      }).catch(cause => { if (!controller.signal.aborted) setError(cause); });
     return () => { controller.abort(); submission.current?.abort(); submission.current = null; };
-  }, [id, revision, user?.plusEndsAt]);
+  }, [id, revision, status, user?.id, access]);
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });

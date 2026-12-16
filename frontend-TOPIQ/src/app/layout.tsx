@@ -19,8 +19,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={language} data-scroll-behavior="smooth">
       <body>
-        <Providers initialLanguage={language}><Suspense fallback={null}><NavigationOverlay /></Suspense>{children}</Providers>
-        <Suspense fallback={null}><SiteAnalytics /></Suspense>
+        <Providers initialLanguage={language}>
+          <Suspense fallback={null}><NavigationOverlay /></Suspense>
+          {children}
+          <Suspense fallback={null}><SiteAnalytics /></Suspense>
+        </Providers>
       </body>
     </html>
   );

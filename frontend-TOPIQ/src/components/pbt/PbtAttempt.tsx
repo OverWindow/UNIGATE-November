@@ -29,6 +29,8 @@ function isDialogBackdrop(event: MouseEvent<HTMLDialogElement>) {
 export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: { id: string; review?: boolean; examFormat?: ExamFormat }) {
   const basePath = `/${examFormat}`;
   const { language, user, status, refreshSession } = useApp();
+  // An edited demo deadline must not restart the current attempt.
+  const access = user?.isDemo ? "demo" : user?.plusEndsAt;
   const t = examCopy(language, examFormat);
   const router = useRouter();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -121,7 +123,7 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
       setError(cause);
     });
     return () => { active = false; };
-  }, [id, review, revision, status, user?.id, user?.plusEndsAt, router, basePath, examFormat, handleAccessError]);
+  }, [id, review, revision, status, user?.id, access, router, basePath, examFormat, handleAccessError]);
 
   useEffect(() => {
     if (!reviewRef.current || !attempt || statsTrackedFor.current === attempt.id) return;

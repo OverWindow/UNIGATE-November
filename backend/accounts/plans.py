@@ -3,7 +3,7 @@ from calendar import monthrange
 from django.db.models import Max
 from django.utils import timezone
 
-from .models import OPEN_SUBSCRIPTION_STATES, CreditPurchase, PlusFreeTrial
+from .models import OPEN_SUBSCRIPTION_STATES, CreditPurchase, DemoAccess, PlusFreeTrial
 
 
 def paid_plans():
@@ -21,9 +21,11 @@ def active_trials(user_id, at):
 
 def has_active_plan(user_id):
     now = timezone.now()
-    paid = active_plans(user_id, now).values_list("pk")
-    trials = active_trials(user_id, now).values_list("pk")
-    return paid.union(trials, all=True).exists()
+    paid = active_plans(user_id, now).values_list("user_id")
+    trials = active_trials(user_id, now).values_list("user_id")
+    # Demo access unlocks content without creating a subscription or monthly credits.
+    demos = DemoAccess.objects.filter(user_id=user_id, user__is_active=True, expires_at__gt=now)
+    return paid.union(trials, demos.values_list("user_id"), all=True).exists()
 
 
 def extend_plan_end(until, periods):

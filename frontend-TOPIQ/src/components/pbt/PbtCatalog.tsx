@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { ArrowRight, ExternalLink, Lock } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useRouter from "@/lib/use-navigation-router";
 import { useApp } from "@/app/providers";
-import { PbtError, pbtRequest, type Attempt, type Exam, type Mode, type Section } from "@/lib/exam/pbt-api";
+import { createExamReader, PbtError, pbtRequest, type Attempt, type Exam, type Mode, type Section } from "@/lib/exam/pbt-api";
 import type { ExamFormat } from "@/lib/exam/exam-content";
 import { examCopy, ibtTimedHints, pbtErrorMessage } from "@/lib/exam/pbt-content";
 import SiteHeader from "../SiteHeader";
@@ -25,7 +25,9 @@ export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFo
   const router = useRouter();
   const [section, setSection] = useState<Section>("reading");
   const [mode, setMode] = useState<Mode>("practice");
-  const [exams, setExams] = useState<Exam[]>([]);
+  const access = user?.isDemo ? "demo" : user?.plusEndsAt;
+  const read = useMemo(createExamReader, [user?.id, access]);
+  const [exams, setExams] = useState<Exam[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [starting, setStarting] = useState<string | null>(null);
@@ -50,16 +52,16 @@ export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFo
 
   useEffect(() => {
     let active = true;
-    setLoading(true); setError(null); setExams([]);
+    setLoading(true); setError(null); setExams(null);
     void (async () => {
       try {
-        const catalog = await pbtRequest<{ exams: Exam[] }>("exams/", "GET", undefined, examFormat);
+        const catalog = await read<{ exams: Exam[] }>("exams/", examFormat);
         if (active) setExams(catalog.exams);
       } catch (cause) { if (active) showError(cause); }
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [user, revision, examFormat, showError]);
+  }, [read, revision, examFormat, showError]);
 
   async function start(exam: Exam, restartAttemptId?: string) {
     if (startingRef.current) return;
@@ -75,7 +77,7 @@ export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFo
 
   const perPassage = section === "listening";
   const timedHint = perPassage ? ibtTimedHints[language].listening : examFormat === "ibt" ? ibtTimedHints[language].reading : t.timedHint;
-  const sectionExams = exams.filter(exam => exam.section === section);
+  const sectionExams = exams?.filter(exam => exam.section === section) ?? [];
   const hasError = !!error;
 
   return <><SiteHeader /><main id="main-content" className="pbt-main" tabIndex={-1}>
@@ -130,7 +132,7 @@ export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFo
       </dialog>}
       {user && <section className="pbt-catalog-history" aria-labelledby="pbt-catalog-history-title">
         <h2 id="pbt-catalog-history-title">{t.history}</h2>
-        <ExamHistory format={examFormat} />
+        <ExamHistory format={examFormat} exams={exams} />
       </section>}
     </div>
   </main><SiteFooter /></>;

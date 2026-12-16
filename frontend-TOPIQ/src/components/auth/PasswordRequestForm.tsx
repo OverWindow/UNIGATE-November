@@ -8,6 +8,7 @@ import { AuthError, requestPassword } from "@/lib/auth/auth-api";
 import { authContent } from "@/lib/auth/auth-content";
 import { emailContent } from "@/lib/auth/email-content";
 import { passwordContent } from "@/lib/auth/password-content";
+import { demoContent } from "@/lib/demo-content";
 import { localizedPath } from "@/lib/locale-path";
 
 type Purpose = "reset" | "change";
@@ -15,6 +16,7 @@ type Purpose = "reset" | "change";
 export default function PasswordRequestForm({ purpose }: { purpose: Purpose }) {
   const { language, user, status, refreshSession } = useApp();
   const a = authContent[language];
+  if (user?.isDemo) return <p className="text-muted">{demoContent[language].password}</p>;
   if (purpose === "change") {
     if (status === "loading") return <p role="status">{a.loading}</p>;
     if (status === "error") return <>

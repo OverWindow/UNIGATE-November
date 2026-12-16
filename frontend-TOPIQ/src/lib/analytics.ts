@@ -1,19 +1,36 @@
 export const GA_MEASUREMENT_ID = "G-MNFFKP03XD";
 export const GA_READY_EVENT = "topiq:analytics-ready";
+const disabledKey = `ga-disable-${GA_MEASUREMENT_ID}` as const;
 
 type EventParams = Record<string, string | number | Record<string, string | number>[]>;
 type AnalyticsWindow = Window & {
+  [disabledKey]?: boolean;
   gtag?: {
     (command: "event", name: string, params: EventParams): void;
     (command: "get", target: string, field: "client_id", callback: (value: unknown) => void): void;
   };
 };
 
+// The tag can already be running when a visitor signs in. Preserve any earlier opt-out.
+let disabledBySession = false;
+export function setSessionAnalyticsBlocked(blocked: boolean) {
+  const browser = window as AnalyticsWindow;
+  if (blocked && !browser[disabledKey]) {
+    browser[disabledKey] = true;
+    disabledBySession = true;
+  } else if (!blocked && disabledBySession) {
+    delete browser[disabledKey];
+    disabledBySession = false;
+  }
+}
+
 export function trackEvent(name: string, params: EventParams) {
-  (window as AnalyticsWindow).gtag?.("event", name, { ...params, send_to: GA_MEASUREMENT_ID });
+  const browser = window as AnalyticsWindow;
+  if (!browser[disabledKey]) browser.gtag?.("event", name, { ...params, send_to: GA_MEASUREMENT_ID });
 }
 
 export function observeExamStats(root: HTMLElement, examFormat: "pbt" | "ibt", section: "reading" | "listening", onTracked: () => void) {
+  if ((window as AnalyticsWindow)[disabledKey]) return;
   const panels = root.querySelectorAll(".pbt-item-stats");
   if (!panels.length || typeof IntersectionObserver === "undefined") return;
   let active = true;
@@ -41,13 +58,14 @@ export function observeExamStats(root: HTMLElement, examFormat: "pbt" | "ibt", s
 }
 
 export function getAnalyticsClientId(): Promise<string | undefined> {
-  const { gtag } = window as AnalyticsWindow;
-  if (!gtag) return Promise.resolve(undefined);
+  const browser = window as AnalyticsWindow;
+  const { gtag } = browser;
+  if (!gtag || browser[disabledKey]) return Promise.resolve(undefined);
   return new Promise(resolve => {
     const timeout = window.setTimeout(() => resolve(undefined), 300);
     gtag("get", GA_MEASUREMENT_ID, "client_id", value => {
       window.clearTimeout(timeout);
-      resolve(typeof value === "string" && /^[0-9]{1,20}\.[0-9]{1,20}$/.test(value) ? value : undefined);
+      resolve(!browser[disabledKey] && typeof value === "string" && /^[0-9]{1,20}\.[0-9]{1,20}$/.test(value) ? value : undefined);
     });
   });
 }

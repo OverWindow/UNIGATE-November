@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { useApp } from "@/app/providers";
 import { authContent } from "@/lib/auth/auth-content";
 import { creditsContent } from "@/lib/credits-content";
+import { demoContent } from "@/lib/demo-content";
 import { plansContent } from "@/lib/plans-content";
 import { localizedPath } from "@/lib/locale-path";
 import { getPlans, WritingError, type PlanAccount, type ScheduledPlanChange } from "@/lib/writing/writing-api";
@@ -19,6 +20,11 @@ export default function PlansAccount() {
   const a = authContent[language];
   const p = plansContent[language];
   const search = useSearchParams();
+  if (user?.isDemo) return <div className="page-container credits-page">
+    <h1 className="section-heading">{a.plusPlans}</h1>
+    <p className="mt-4 text-muted">{demoContent[language].billing}</p>
+    <Link className="text-link mt-4" href={localizedPath("/", language)}>{a.home}</Link>
+  </div>;
   const purchase = search.get("purchase");
   const returnId = purchase && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(purchase) ? purchase : null;
   const cancelled = search.get("cancelled") === "1";

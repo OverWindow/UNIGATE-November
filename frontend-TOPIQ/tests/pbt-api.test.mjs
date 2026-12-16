@@ -13,6 +13,33 @@ const code = compiled.replace('"../csrf"', JSON.stringify(new URL("../src/lib/cs
 const api = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
 
+test("list GETs share only in-flight requests for the same viewer, exam format and page", async () => {
+  const read = api.createExamReader();
+  const other = api.createExamReader();
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.method, "GET");
+    calls.push(url);
+    return json({ request: calls.length });
+  };
+  const reads = await Promise.all([
+    read("exams/", "ibt"), read("exams/", "ibt"), read("exams/", "pbt"), other("exams/", "ibt"),
+    read("attempts/?page=1", "ibt"), read("attempts/?page=2", "ibt"), read("attempts/?page=1", "ibt"),
+  ]);
+  assert.deepEqual(reads.map(value => value.request), [1, 1, 2, 3, 4, 5, 4]);
+  assert.equal((await read("exams/", "ibt")).request, 6);
+});
+
+test("a failed shared catalog request can be retried immediately", async () => {
+  const read = api.createExamReader();
+  let calls = 0;
+  globalThis.fetch = async () => ++calls === 1 ? json({ error: "pbt_unavailable" }, 503) : json({ exams: [] });
+  const load = () => read("exams/", "pbt");
+  await Promise.all([load(), load()].map(request => assert.rejects(request, error => error.status === 503)));
+  assert.deepEqual(await load(), { exams: [] });
+  assert.equal(calls, 2);
+});
+
 test("delivery errors retain committed feedback, field errors and resend delay", async () => {
   globalThis.fetch = async path => path === "/api/csrf/" ? json({ csrfToken: "synthetic" }) : json({
     error: "result_email_rate_limited", fields: ["email"], feedback: { completed: true }, retryAfter: 60,

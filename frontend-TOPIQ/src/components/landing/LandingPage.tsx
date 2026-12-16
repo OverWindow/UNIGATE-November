@@ -17,7 +17,7 @@ import instituteLogo from "../../../public/brand/niied-logo.png";
 import styles from "./LandingPage.module.css";
 
 export default function LandingPage() {
-  const { language } = useApp();
+  const { language, user } = useApp();
   const t = homeContent[language];
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -60,10 +60,10 @@ export default function LandingPage() {
         </section>
 
         <div className={styles.flow}>
-          <div className={styles.plans}>
+          {!user?.isDemo && <div className={styles.plans}>
             <InteractiveDots />
             <HomeCards language={language} />
-          </div>
+          </div>}
 
           <section id="topik-guide" className={`${styles.container} ${styles.section}`} aria-labelledby="guide-title" data-reveal>
             <div className={styles.guideGrid}>

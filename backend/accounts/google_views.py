@@ -74,7 +74,7 @@ def verify(request):
         return api_response({"error": "google_invalid"}, status=401)
     identity = GoogleIdentity.objects.select_related("user").filter(google_sub=sub).first()
     if identity:
-        if not identity.user.is_active:
+        if not identity.user.is_active or hasattr(identity.user, "demo_access"):
             return api_response({"error": "invalid_credentials"}, status=401)
         return login_response(request, identity.user)
 
@@ -83,7 +83,7 @@ def verify(request):
     except ValidationError:
         return api_response({"error": "google_invalid"}, status=401)
     candidate = users_for_email(email).first()
-    if candidate and (not candidate.is_active or not candidate.has_usable_password()
+    if candidate and (not candidate.is_active or hasattr(candidate, "demo_access") or not candidate.has_usable_password()
                       or GoogleIdentity.objects.filter(user=candidate).exists()):
         return api_response({"error": "google_conflict"}, status=409)
     trusted_email = claims.get("email_verified") is True and (email.endswith("@gmail.com") or bool(claims.get("hd")))
@@ -142,6 +142,8 @@ def link(request):
             user, error = check_password_login(request, pending["email"], password, target_id=pending["user_id"])
             if error is not None:
                 return error
+            if hasattr(user, "demo_access"):
+                return api_response({"error": "google_conflict"}, status=409)
             GoogleIdentity.objects.create(user=user, google_sub=pending["sub"])
     except IntegrityError:
         return api_response({"error": "google_conflict"}, status=409)

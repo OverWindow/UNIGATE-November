@@ -92,6 +92,19 @@ export async function pbtRequest<T>(path: string, method = "GET", body?: object,
   return data as T;
 }
 
+// Each catalog or history view owns its pending reads. Never share answers or timed sessions.
+export function createExamReader() {
+  const pending = new Map<string, Promise<unknown>>();
+  return function read<T>(path: string, format: ExamFormat): Promise<T> {
+    const key = `${format}/${path}`;
+    const existing = pending.get(key);
+    if (existing) return existing as Promise<T>;
+    const request = pbtRequest<T>(path, "GET", undefined, format).finally(() => pending.delete(key));
+    pending.set(key, request);
+    return request;
+  };
+}
+
 export async function saveQuestionAnswer(attemptId: string, question: Pick<Question, "position" | "version">,
     answer: Answer, examFormat: ExamFormat, sessionToken: string): Promise<Attempt | null> {
   const path = `attempts/${attemptId}/`;

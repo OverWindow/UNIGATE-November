@@ -11,13 +11,14 @@ import { closeWithMotion } from "@/lib/modal-motion";
 import { localizedPath } from "@/lib/locale-path";
 
 export default function WritingCatalog() {
-  const { language, user, refreshSession, refreshCredits } = useApp();
+  const { language, user, status, refreshSession, refreshCredits } = useApp();
   const router = useRouter();
   const t = writingContent[language];
   const c = t.catalog;
   const [sets, setSets] = useState<WritingSet[] | null>(null);
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
+  const refreshedRevision = useRef(-1);
   const [lockedSet, setLockedSet] = useState<WritingSet | null>(null);
   const [unlocking, setUnlocking] = useState(false);
   const [unlockError, setUnlockError] = useState("");
@@ -27,16 +28,23 @@ export default function WritingCatalog() {
   const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const controller = new AbortController();
     setSets(null); setError(false);
-    void writingRequest<{ sets: WritingSet[] }>("sets/", controller.signal).then(result => {
-      if (!controller.signal.aborted) setSets(result.sets);
-    }).catch(cause => { if (!controller.signal.aborted) {
-      setError(true);
-      if (cause instanceof WritingError && cause.status === 401) void refreshSession();
-    } });
+    if (status === "loading") return;
+    const controller = new AbortController();
+    // Let immediate cleanup abort the signal before the request starts.
+    void Promise.resolve().then(() => writingRequest<{ sets: WritingSet[] }>("sets/", controller.signal))
+      .then(result => { if (!controller.signal.aborted) setSets(result.sets); })
+      .catch(cause => {
+        if (controller.signal.aborted) return;
+        setError(true);
+        // Refreshing the session loads the catalog again. Bound retries on repeated 401s.
+        if (cause instanceof WritingError && cause.status === 401 && status === "authenticated" && refreshedRevision.current !== revision) {
+          refreshedRevision.current = revision;
+          void refreshSession();
+        }
+      });
     return () => controller.abort();
-  }, [revision, refreshSession, user?.id]);
+  }, [revision, refreshSession, status, user?.id]);
 
   useEffect(() => () => unlockOperation.current?.abort(), []);
 

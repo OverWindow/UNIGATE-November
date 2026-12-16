@@ -12,7 +12,8 @@ import VocabularyAudio from "./VocabularyAudio";
 import VocabularyExample from "./VocabularyExample";
 
 export default function VocabularyStudy({ id }: { id: string }) {
-  const { language, user } = useApp();
+  const { language, user, status } = useApp();
+  const access = user?.isDemo ? "demo" : user?.plusEndsAt;
   const t = vocabularyContent[language];
   const [data, setData] = useState<VocabularyDetail | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -32,18 +33,18 @@ export default function VocabularyStudy({ id }: { id: string }) {
   }, [id]);
 
   useEffect(() => {
-    let active = true;
     setData(null); setError(null); setIndex(0); setRevealed(false);
+    if (status === "loading") return;
     if (!/^[1-9]\d{0,18}$/.test(id)) {
       setError(new VocabularyError("not_found", 404));
       return;
     }
     const controller = new AbortController();
-    void vocabularyRequest<VocabularyDetail>(`sets/${id}/`, controller.signal).then(result => {
-      if (active) setData(result);
-    }).catch(cause => { if (active) setError(cause); });
-    return () => { active = false; controller.abort(); };
-  }, [id, revision, user?.plusEndsAt]);
+    void Promise.resolve().then(() => vocabularyRequest<VocabularyDetail>(`sets/${id}/`, controller.signal))
+      .then(result => { if (!controller.signal.aborted) setData(result); })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause); });
+    return () => controller.abort();
+  }, [id, revision, status, user?.id, access]);
 
   useEffect(() => {
     meaningRegion.current?.scrollTo({ top: 0, behavior: "instant" });

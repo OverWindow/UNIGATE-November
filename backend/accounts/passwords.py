@@ -116,7 +116,7 @@ def request_password(request):
             return accepted_response() if purpose == "reset" else limited_response(wait)
 
     if purpose == "reset":
-        user = users_for_email(email).filter(is_active=True).first()
+        user = users_for_email(email).filter(is_active=True, demo_access__isnull=True).first()
         if user is None or not user.has_usable_password():
             return accepted_response()
     proof = {"uid": user.pk, "purpose": purpose, "state": password_state(user)}
@@ -164,14 +164,14 @@ def confirm_password(request):
                 or not constant_time_compare(proof["session"], session_proof(request))):
             return api_response({"error": "password_session_mismatch"}, status=403)
 
-    users = get_user_model().objects.filter(pk=proof["uid"], is_active=True)
+    users = get_user_model().objects.filter(pk=proof["uid"], is_active=True, demo_access__isnull=True)
     address = users.values_list("email", flat=True).first()
     if not address or not address.strip():
         return invalid_link()
     email = normalize_email(address)
     # Acquire locks in login order so concurrent login failures and confirmations stay consistent.
     with login_rate_limit_lock(email):
-        user = users.select_for_update().first()
+        user = users.select_for_update(of=("self",)).first()
         if (user is None or normalize_email(user.email) != email or not user.has_usable_password()
                 or not constant_time_compare(proof["state"], password_state(user))):
             return invalid_link()

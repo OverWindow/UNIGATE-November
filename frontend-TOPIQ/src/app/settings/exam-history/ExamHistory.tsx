@@ -2,31 +2,33 @@
 
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/app/providers";
 import { authContent } from "@/lib/auth/auth-content";
 import type { ExamFormat } from "@/lib/exam/exam-content";
-import { PbtError, pbtRequest, type Attempt, type Exam } from "@/lib/exam/pbt-api";
+import { createExamReader, PbtError, pbtRequest, type Attempt, type Exam } from "@/lib/exam/pbt-api";
 import { pbtContent, pbtErrorMessage } from "@/lib/exam/pbt-content";
 import { localizedPath } from "@/lib/locale-path";
 import useRouter from "@/lib/use-navigation-router";
 
-type HistoryAttempt = Attempt & { accessible: boolean };
+type HistoryProps = { format?: ExamFormat | "all"; exams?: Exam[] | null };
 const formats = ["pbt", "ibt"] as const;
 
-async function loadAttempts(format: ExamFormat | "all", page: number) {
+async function loadAttempts(read: ReturnType<typeof createExamReader>, format: ExamFormat | "all", page: number, embedded: boolean) {
   const query = format === "all" ? `attempts/?format=all&page=${page}` : `attempts/?page=${page}`;
-  const data = await pbtRequest<{ attempts: Attempt[]; pageCount: number }>(query, "GET", undefined, format === "all" ? "pbt" : format);
+  const data = await read<{ attempts: Attempt[]; pageCount: number }>(query, format === "all" ? "pbt" : format);
   const accessibleIds = new Set<string>();
-  await Promise.all(formats.filter(value => data.attempts.some(attempt => attempt.examFormat === value && attempt.status === "in_progress"))
-    .map(async value => {
-      const { exams } = await pbtRequest<{ exams: Exam[] }>("exams/", "GET", undefined, value);
+  if (!embedded) {
+    const needed = formats.filter(value => data.attempts.some(attempt => attempt.examFormat === value && attempt.status === "in_progress"));
+    await Promise.all(needed.map(async value => {
+      const { exams } = await read<{ exams: Exam[] }>("exams/", value);
       for (const exam of exams) if (exam.accessible) accessibleIds.add(exam.id);
     }));
-  return { attempts: data.attempts.map(attempt => ({ ...attempt, accessible: accessibleIds.has(attempt.examId) })), pageCount: data.pageCount };
+  }
+  return { ...data, accessibleIds };
 }
 
-export default function ExamHistory({ format = "all" }: { format?: ExamFormat | "all" }) {
+export default function ExamHistory({ format = "all", exams }: HistoryProps) {
   const { language, user, status, refreshSession } = useApp();
   const a = authContent[language];
   if (status === "loading") return <p role="status">{a.loading}</p>;
@@ -37,14 +39,18 @@ export default function ExamHistory({ format = "all" }: { format?: ExamFormat | 
     const next = localizedPath("/settings/exam-history", language);
     return <Link className="button button-primary" href={`${localizedPath("/login", language)}?next=${encodeURIComponent(next)}`}>{a.login}</Link>;
   }
-  return <MemberHistory key={`${user.id}-${user.plusEndsAt ?? ""}-${format}`} format={format} />;
+  const access = user.isDemo ? "demo" : user.plusEndsAt;
+  return <MemberHistory key={`${user.id}-${access ?? ""}-${format}`} format={format} exams={exams} />;
 }
 
-function MemberHistory({ format }: { format: ExamFormat | "all" }) {
+function MemberHistory({ format = "all", exams }: HistoryProps) {
   const { language, refreshSession } = useApp();
   const t = pbtContent[language];
   const router = useRouter();
-  const [data, setData] = useState<{ attempts: HistoryAttempt[]; pageCount: number } | null>(null);
+  const read = useMemo(createExamReader, []);
+  // An embedded history starts alongside the catalog, before its access flags arrive.
+  const embedded = exams !== undefined;
+  const [data, setData] = useState<Awaited<ReturnType<typeof loadAttempts>> | null>(null);
   const [page, setPage] = useState(1);
   const [loadError, setLoadError] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -57,7 +63,7 @@ function MemberHistory({ format }: { format: ExamFormat | "all" }) {
     let active = true;
     setData(null);
     setLoadError(false);
-    void loadAttempts(format, page).then(result => {
+    void loadAttempts(read, format, page, embedded).then(result => {
       if (active) setData(result);
     }).catch(error => {
       if (!active) return;
@@ -65,7 +71,7 @@ function MemberHistory({ format }: { format: ExamFormat | "all" }) {
       if (error instanceof PbtError && error.status === 401) void refreshSession();
     });
     return () => { active = false; };
-  }, [format, page, revision, refreshSession]);
+  }, [read, format, page, embedded, revision, refreshSession]);
 
   async function endAndReview(attempt: Attempt) {
     if (pending.current) return;
@@ -85,6 +91,7 @@ function MemberHistory({ format }: { format: ExamFormat | "all" }) {
   }
 
   if (!data && !loadError) return <p role="status">{t.loading}</p>;
+  const accessibleIds = embedded ? exams && new Set(exams.filter(exam => exam.accessible).map(exam => exam.id)) : data?.accessibleIds;
   return <>
     {loadError && <div className="catalog-status" role="alert">
       <p>{t.error}</p>
@@ -95,7 +102,7 @@ function MemberHistory({ format }: { format: ExamFormat | "all" }) {
     {data && data.attempts.length > 0 && <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
       {data.attempts.map(attempt => {
         const submitted = attempt.status === "submitted";
-        const locked = !submitted && !attempt.accessible;
+        const locked = !submitted && !accessibleIds?.has(attempt.examId);
         const path = `/${attempt.examFormat}/attempts/${attempt.id}`;
         const round = /^TOPIK II (?:PBT|IBT) (\d+)$/.exec(attempt.title)?.[1];
         const title = round
@@ -109,13 +116,13 @@ function MemberHistory({ format }: { format: ExamFormat | "all" }) {
           </div>
           <div className="flex flex-wrap items-center gap-x-4">
             {submitted && attempt.score !== null && <span className="text-sm">{t.score} {attempt.score} / {attempt.maxScore}</span>}
-            {!submitted && !locked && attempt.mode === "timed"
+            {(submitted || accessibleIds) && (!submitted && !locked && attempt.mode === "timed"
               ? <button type="button" className="text-link" disabled={submitting !== null} onClick={() => void endAndReview(attempt)}>
                 {submitting === attempt.id ? t.submitting : t.endAndReview}<ArrowRight size={14} aria-hidden="true" />
               </button>
               : <Link className="text-link" href={localizedPath(locked ? "/plans" : submitted ? `${path}/result` : path, language)}>
                 {locked ? t.viewPlus : submitted ? t.result : t.resume}<ArrowRight size={14} aria-hidden="true" />
-              </Link>}
+              </Link>)}
           </div>
         </li>;
       })}

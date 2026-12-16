@@ -1,13 +1,33 @@
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 CREDIT_PURCHASE_QUANTITY = 1000
 PLAN_BONUS = 400
 PLAN_AMOUNTS = {1: 9900, 3: 23900, 6: 43900}
 OPEN_SUBSCRIPTION_STATES = ("checkout", "trialing", "active", "ending", "past_due")
+
+
+def demo_expiry():
+    return timezone.now() + timedelta(days=7)
+
+
+class DemoAccess(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, models.PROTECT, primary_key=True, related_name="demo_access")
+    label = models.CharField("발급 용도", max_length=100)
+    created_at = models.DateTimeField("발급 일시", auto_now_add=True)
+    expires_at = models.DateTimeField("만료 일시 (한국시간)", default=demo_expiry)
+
+    class Meta:
+        db_table = "accounts_demo_access"
+        verbose_name = verbose_name_plural = "데모 계정"
+
+    def __str__(self):
+        return f"Demo #{self.user_id}"
 
 
 class GoogleIdentity(models.Model):

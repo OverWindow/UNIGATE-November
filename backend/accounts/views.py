@@ -8,6 +8,7 @@ from django import forms
 from django.core.exceptions import RequestDataTooBig, ValidationError
 from django.db import DatabaseError, IntegrityError, transaction
 from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
 from django.middleware.csrf import get_token
 from django.utils.cache import patch_vary_headers
 from django.views.csrf import csrf_failure as default_csrf_failure
@@ -89,8 +90,9 @@ def rate_limit_errors(view):
 
 
 def user_data(user):
+    demo = getattr(user, "demo_access", None)
     return {"id": user.pk, "email": user.email, "hasUsablePassword": user.has_usable_password(),
-            "plusEndsAt": current_plan_end(user.pk),
+            "isDemo": demo is not None, "plusEndsAt": demo.expires_at if demo else current_plan_end(user.pk),
             "nickname": user.first_name or user.get_username()}
 
 
@@ -153,6 +155,9 @@ def complete_signup(request, data, *, email, nickname, password=None, google_sub
 
 
 def login_response(request, user, *, status=200):
+    demo = getattr(user, "demo_access", None)
+    if demo and demo.expires_at <= timezone.now():
+        return api_response({"error": "invalid_credentials"}, status=401)
     request.session.pop("google_pending", None)
     request.session.pop("google_challenge", None)
     login(request, user, backend=getattr(user, "backend", "django.contrib.auth.backends.ModelBackend"))

@@ -59,8 +59,15 @@ imports["./CopyEmailAddress"] = load("app/settings/contact/CopyEmailAddress.tsx"
 const { default: ContactPage } = load("app/settings/contact/page.tsx");
 const { default: SubscriptionSettings, SubscriptionSummary } = load("app/settings/subscription/SubscriptionSettings.tsx");
 imports["../csrf"] = require("../src/lib/csrf.ts");
+imports["@/lib/auth/auth-api"] = load("lib/auth/auth-api.ts");
+const { default: PasswordRequestForm } = load("components/auth/PasswordRequestForm.tsx");
+const { default: PasswordConfirmForm } = load("components/auth/PasswordConfirmForm.tsx");
 imports["@/lib/exam/pbt-api"] = load("lib/exam/pbt-api.ts");
 const { default: ExamHistory } = load("app/settings/exam-history/ExamHistory.tsx");
+imports["@/app/settings/exam-history/ExamHistory"] = { default: ExamHistory };
+imports["../SiteHeader"] = imports["../SiteFooter"] = { default: () => null };
+const { default: PbtCatalog } = load("components/pbt/PbtCatalog.tsx");
+imports["./SettingsLinks"] = load("app/settings/SettingsLinks.tsx");
 const { default: SettingsPage } = load("app/settings/page.tsx");
 const { default: CreditsAccount } = load("components/credits/CreditsAccount.tsx");
 const { default: PlansAccount } = load("components/credits/PlansAccount.tsx");
@@ -301,6 +308,46 @@ test("the desktop and mobile menus put localized plans after home and mark the c
       assert.ok(links.startsWith(`<a href="${prefix || "/"}">${home}</a><a href="${path}" aria-current="page">${plans}</a>`));
     }
     header.unmount();
+  }
+});
+
+test("demo accounts show the editable KST deadline and keep learning links without billing or password actions", async () => {
+  const { demoContent } = require("../src/lib/demo-content.ts");
+  window.location.hash = "";
+  session.user = { id: 1, isDemo: true, plusEndsAt: "2030-12-31T16:20:00Z" };
+  for (const [language, prefix] of [["ko", ""], ["en", "/en"], ["id", "/id"]]) {
+    session.language = language;
+    path = prefix + "/settings";
+    const settings = await SettingsPage();
+    const menu = mount(SiteHeader, () => settings);
+    assert.match(menu.html, />Demo<\/span>/);
+    assert.ok(menu.html.includes(demoContent[language].expires));
+    assert.match(menu.html, /2031.*01[:.]20 KST/);
+    assert.ok(menu.html.includes(`href="${prefix}/settings/exam-history"`));
+    assert.ok(menu.html.includes(`href="${prefix}/settings/contact"`));
+    assert.doesNotMatch(menu.html, /href="[^"]*\/(plans|password|refunds|subscription)"/);
+    menu.unmount();
+
+    const direct = mount(PlansAccount, RefundSettings, SubscriptionSettings, PasswordConfirmForm,
+      () => React.createElement(PasswordRequestForm, { purpose: "change" }),
+      () => React.createElement(PasswordRequestForm, { purpose: "reset" }));
+    assert.equal(direct.html.split(demoContent[language].billing).length - 1, 3);
+    assert.equal(direct.html.split(demoContent[language].password).length - 1, 3);
+    assert.doesNotMatch(direct.html, /<form|data-plans-checkout|plan-card-notice/);
+    direct.unmount();
+  }
+  assert.deepEqual(requests, []);
+});
+
+test("demo wallet keeps the balance and ledger without loading a payment history, a price or a returned checkout", async () => {
+  session.user = { id: 1, isDemo: true };
+  for (const query of [{}, { history: "payments" }, { purchase: crypto.randomUUID() }]) {
+    search = new URLSearchParams(query);
+    const wallet = mount(CreditsAccount);
+    assert.doesNotMatch(wallet.html, /credits-topup|credit-card-notice/);
+    await setImmediate();
+    assert.deepEqual(requests.splice(0).map(request => request.url), ["/api/credits/", "/api/credits/transactions/?page=1"]);
+    wallet.unmount();
   }
 });
 
@@ -693,6 +740,60 @@ test("exam history waits for sign-in and preserves the localized return path", a
   const page = mount(ExamHistory);
   await setImmediate();
   assert.deepEqual(requests, ["/api/pbt/attempts/?format=all&page=1"]);
+  page.unmount();
+});
+
+test("exam catalogs reuse access flags for pending history even after a development effect replay", async () => {
+  window.location.hash = "";
+  for (const examFormat of ["pbt", "ibt"]) {
+    const catalog = Promise.withResolvers();
+    globalThis.fetch = async url => {
+      requests.push(url);
+      return url.endsWith("/exams/") ? catalog.promise
+        : Response.json({ attempts: [{ examFormat, status: "in_progress", examId: "sample" }], pageCount: 1 });
+    };
+    renderToStaticMarkup(React.createElement(PbtCatalog, { examFormat }));
+    const setups = effects.splice(0);
+    setups.map(setup => setup()).forEach(cleanup => cleanup?.());
+    const cleanups = setups.map(setup => setup());
+    await setImmediate();
+    const expected = [`/api/${examFormat}/attempts/?page=1`, `/api/${examFormat}/exams/`];
+    assert.deepEqual(requests.slice().sort(), expected);
+    catalog.resolve(Response.json({ exams: [{ id: "sample", accessible: true }] }));
+    await setImmediate();
+    assert.deepEqual(requests.splice(0).sort(), expected);
+    cleanups.forEach(cleanup => cleanup?.());
+  }
+});
+
+test("embedded history waits for the catalog before offering a paid plan or resume link", t => {
+  const attempts = [{ id: "pending", examId: "sample", examFormat: "ibt", status: "in_progress", mode: "practice",
+    title: "Sample", section: "reading", startedAt: "2027-01-01T00:00:00Z" }];
+  let loaded;
+  t.mock.method(imports.react, "useState", initial => {
+    if (initial !== null || !loaded) return React.useState(initial);
+    const page = loaded;
+    loaded = null;
+    return React.useState(page);
+  });
+  function render(exams) {
+    loaded = { attempts, accessibleIds: new Set(), pageCount: 1 };
+    return renderToStaticMarkup(React.createElement(ExamHistory, { format: "ibt", exams }));
+  }
+  assert.doesNotMatch(render(null), /href=/);
+  assert.match(render([{ id: "sample", accessible: false }]), /href="\/plans"/);
+  assert.match(render([{ id: "sample", accessible: true }]), /href="\/ibt\/attempts\/pending"/);
+});
+
+test("standalone history still checks access to each format with an unfinished attempt", async () => {
+  globalThis.fetch = async url => {
+    requests.push(url);
+    if (url.endsWith("/exams/")) return Response.json({ exams: [] });
+    return Response.json({ attempts: ["ibt", "pbt", "ibt"].map(examFormat => ({ examFormat, status: "in_progress" })), pageCount: 2 });
+  };
+  const page = mount(ExamHistory);
+  await setImmediate();
+  assert.deepEqual(requests, ["/api/pbt/attempts/?format=all&page=1", "/api/pbt/exams/", "/api/ibt/exams/"]);
   page.unmount();
 });
 

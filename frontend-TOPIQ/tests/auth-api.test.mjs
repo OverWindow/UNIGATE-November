@@ -16,7 +16,18 @@ async function loadApi(file) {
 const api = await loadApi("../src/lib/auth/auth-api.ts");
 const { pbtRequest, submitOnPageExit } = await loadApi("../src/lib/exam/pbt-api.ts");
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
-const user = { id: 1, email: "synthetic@example.invalid", nickname: "Learner", plusEndsAt: null, hasUsablePassword: true };
+const user = { id: 1, email: "synthetic@example.invalid", nickname: "Learner", plusEndsAt: null, hasUsablePassword: true, isDemo: false };
+
+test("demo sign-in and session refresh use the server deadline, including early expiry", async () => {
+  const demo = { ...user, isDemo: true, plusEndsAt: "2027-01-01T00:00:00Z" };
+  setCsrfToken("fixture");
+  globalThis.fetch = async () => json({ user: demo });
+  assert.deepEqual(await api.signIn(demo.email, "synthetic-only"), demo);
+  demo.plusEndsAt = "2026-12-31T03:00:00Z";
+  assert.deepEqual(await api.getSession(), demo);
+  globalThis.fetch = async () => json({ error: "authentication_required" }, 401);
+  assert.equal(await api.getSession(), null);
+});
 
 test("Google posts use same-origin CSRF, bind the pending flow and rotate CSRF after linking", async () => {
   const step = { step: "link", email: user.email, flow: "pending", expiresAt: 12345, needsEmail: false };
@@ -182,6 +193,59 @@ test("anonymous session is different from failed connection", async () => {
   await assert.rejects(api.getSession(), error => error.code === "network_error");
   globalThis.fetch = async () => json({ error: "server_error" }, 500);
   await assert.rejects(api.getSession(), error => error.code === "server_error");
+});
+
+test("overlapping session checks share only the pending read, including failed requests", async () => {
+  const replies = [json({ user }), json({ error: "server_error" }, 503), json({}, 401)];
+  let calls = 0;
+  globalThis.fetch = async () => replies[calls++];
+  assert.deepEqual(await Promise.all([api.getSession(), api.getSession()]), [user, user]);
+  assert.equal(calls, 1);
+  const failed = await Promise.allSettled([api.getSession(), api.getSession()]);
+  assert.ok(failed.every(result => result.status === "rejected" && result.reason.status === 503));
+  assert.equal(calls, 2);
+  assert.equal(await api.getSession(), null);
+  assert.equal(calls, 3);
+});
+
+test("expiry checks share only requests started at or after the deadline", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: 0 });
+  const replies = [json({ user }), json({}, 401)];
+  let calls = 0;
+  globalThis.fetch = async () => replies[calls++];
+  const before = api.getSession();
+  t.mock.timers.tick(1000);
+  const atExpiry = api.getSession(1000);
+  const concurrent = api.getSession(1000);
+  assert.equal(calls, 2);
+  assert.deepEqual(await Promise.all([before, atExpiry, concurrent]), [user, null, null]);
+});
+
+test("a late session read cannot be shared across login or logout or clear a newer read", async () => {
+  setCsrfToken("fixture");
+  const reads = [];
+  globalThis.fetch = async path => {
+    if (path === "/api/auth/login/") return json({ user });
+    if (path === "/api/auth/logout/") return new Response(null, { status: 204 });
+    assert.equal(path, "/api/auth/me/");
+    const next = Promise.withResolvers();
+    reads.push(next);
+    return next.promise;
+  };
+  const before = api.getSession();
+  await api.signIn(user.email, "synthetic-only");
+  const signedIn = api.getSession();
+  assert.equal(reads.length, 2);
+  reads[0].resolve(json({}, 401));
+  assert.equal(await before, null);
+  const concurrent = api.getSession();
+  assert.equal(reads.length, 2);
+  await api.signOut();
+  const after = api.getSession();
+  assert.equal(reads.length, 3);
+  reads[1].resolve(json({ user }));
+  reads[2].resolve(json({}, 401));
+  assert.deepEqual(await Promise.all([signedIn, concurrent, after]), [user, user, null]);
 });
 
 test("session data is validated and requested without shared caching", async () => {

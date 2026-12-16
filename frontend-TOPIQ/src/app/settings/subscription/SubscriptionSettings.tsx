@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/app/providers";
 import PlanChangeControls, { usePlanRefresh } from "@/components/credits/PlanChangeControls";
 import { authContent } from "@/lib/auth/auth-content";
+import { demoContent } from "@/lib/demo-content";
 import { localizedPath } from "@/lib/locale-path";
 import { billingTime, planAmount, plansContent } from "@/lib/plans-content";
 import { getMySubscription, openBillingPortal, WritingError, type ScheduledPlanChange, type SubscriptionAccount } from "@/lib/writing/writing-api";
@@ -20,6 +21,7 @@ export default function SubscriptionSettings() {
     const next = localizedPath("/settings/subscription", language);
     return <Link className="button button-primary" href={`${localizedPath("/login", language)}?next=${encodeURIComponent(next)}`}>{a.login}</Link>;
   }
+  if (user.isDemo) return <p className="text-muted">{demoContent[language].billing}</p>;
   return <MemberSubscription key={user.id} userId={user.id} />;
 }
 

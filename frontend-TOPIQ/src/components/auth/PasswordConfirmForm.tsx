@@ -6,6 +6,7 @@ import { useApp } from "@/app/providers";
 import { AuthError, confirmPassword } from "@/lib/auth/auth-api";
 import { authContent } from "@/lib/auth/auth-content";
 import { passwordContent } from "@/lib/auth/password-content";
+import { demoContent } from "@/lib/demo-content";
 import { landingContent } from "@/lib/landing-content";
 import { localizedPath } from "@/lib/locale-path";
 import useNavigationRouter from "@/lib/use-navigation-router";
@@ -13,7 +14,7 @@ import useNavigationRouter from "@/lib/use-navigation-router";
 type Result = "reset" | "change";
 
 export default function PasswordConfirmForm() {
-  const { language, refreshSession } = useApp();
+  const { language, user, refreshSession } = useApp();
   const p = passwordContent[language];
   const a = authContent[language];
   const token = useRef("");
@@ -96,6 +97,11 @@ export default function PasswordConfirmForm() {
     if (input instanceof HTMLInputElement) input.focus();
   }
 
+  if (user?.isDemo) return <>
+    <h1>{p.newPassword}</h1>
+    <p className="auth-description">{demoContent[language].password}</p>
+    <Link className="text-link" href={localizedPath("/", language)}>{a.home}</Link>
+  </>;
   if (result) return <>
     <h1>{p.done}</h1>
     {result === "change" ? <>

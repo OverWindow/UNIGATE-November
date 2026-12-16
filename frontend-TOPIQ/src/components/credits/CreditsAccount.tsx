@@ -25,9 +25,9 @@ export default function CreditsAccount() {
     {status === "loading" ? <p className="catalog-status" role="status">{a.loading}</p>
       : status === "error" ? <div className="catalog-status" role="alert"><p>{a.network}</p><button className="button credits-secondary" onClick={() => void refreshSession()}>{a.retry}</button></div>
       : status !== "authenticated" || !user ? <div className="catalog-status"><p>{t.loginRequired}</p><Link className="button button-primary" href={`/login?next=${encodeURIComponent(next)}`}>{a.login}</Link></div>
-      : history ? <PaymentHistory key={user.id} />
+      : history && !user.isDemo ? <PaymentHistory key={user.id} />
       : <CreditWallet key={user.id} userId={user.id} returnId={returnId} cancelled={cancelled} />}
-    <div className="billing-notice" id="credit-card-notice"><Info size={16} aria-hidden="true" /><p>{t.cardIssuerNotice}</p></div>
+    {!user?.isDemo && <div className="billing-notice" id="credit-card-notice"><Info size={16} aria-hidden="true" /><p>{t.cardIssuerNotice}</p></div>}
   </div>;
 }
 
@@ -39,7 +39,7 @@ interface WalletData {
 }
 
 function CreditWallet({ userId, returnId, cancelled }: { userId: number; returnId: string | null; cancelled: boolean }) {
-  const { language, refreshSession, refreshCredits } = useApp();
+  const { language, user, refreshSession, refreshCredits } = useApp();
   const t = creditsContent[language];
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -90,7 +90,13 @@ function CreditWallet({ userId, returnId, cancelled }: { userId: number; returnI
     {!current && !error && <p className="catalog-status credits-loading" role="status"><RefreshCw className="credits-loading-icon" size={20} aria-hidden="true" />{t.loading}</p>}
     <div className="credits-content" aria-busy={loading}>
         <dl className="credits-balances">
-          <div className="credits-available"><dt>{t.available}</dt><dd>{current ? number(current.balance.available) : "—"} <span>{t.unit}</span></dd><dd className="credits-topup"><CreditPurchase userId={userId} returnId={returnId} cancelled={cancelled} onFulfilled={refreshAfterPurchase} /></dd></div>
+          <div className="credits-available">
+            <dt>{t.available}</dt>
+            <dd>{current ? number(current.balance.available) : "—"} <span>{t.unit}</span></dd>
+            {!user?.isDemo && <dd className="credits-topup">
+              <CreditPurchase userId={userId} returnId={returnId} cancelled={cancelled} onFulfilled={refreshAfterPurchase} />
+            </dd>}
+          </div>
           <div><dt>{t.balance}</dt><dd>{current ? number(current.balance.balance) : "—"} <span>{t.unit}</span></dd></div>
           <div><dt>{t.reserved}</dt><dd>{current ? number(current.balance.reserved) : "—"} <span>{t.unit}</span></dd></div>
         </dl>

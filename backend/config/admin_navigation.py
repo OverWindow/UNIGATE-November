@@ -17,6 +17,7 @@ from writing.models import Evaluation
 MENU_GROUPS = {
     "회원·크레딧": [
         ("auth.user", "회원", "person"),
+        ("accounts.demoaccess", "데모 계정", "preview"),
         ("accounts.creditaccount", "크레딧 계정", "account_balance_wallet"),
         ("accounts.credittransaction", "크레딧 거래 내역", "receipt_long"),
         ("auth.group", "권한 그룹", "group"),
@@ -59,7 +60,7 @@ def sidebar(request):
 def _response_week(start, end):
     first_day = start - timedelta(days=6)
     daily_counts = dict(
-        AttemptItem.objects.filter(answered_at__gte=first_day, answered_at__lt=end)
+        AttemptItem.objects.filter(answered_at__gte=first_day, answered_at__lt=end, attempt__user__demo_access__isnull=True)
         .order_by()
         .values(day=TruncDate("answered_at", tzinfo=SEOUL))
         .annotate(total=Count("pk"))
@@ -93,7 +94,7 @@ def _stored_counts(user):
             "expired": records["total"] - records["active"],
         })
     if user.has_perm("pbt.view_attemptitem"):
-        counts.append({"label": "문항별 응답 기록", "value": AttemptItem.objects.count()})
+        counts.append({"label": "문항별 응답 기록", "value": AttemptItem.objects.filter(attempt__user__demo_access__isnull=True).count()})
     return counts
 
 
@@ -123,6 +124,8 @@ def dashboard(request, context):
         (Evaluation, "쓰기 평가 요청", "created_at"),
     ):
         date_filter = {f"{field}__gte": start, f"{field}__lt": end}
+        member_filter = "demo_access__isnull" if model is get_user_model() else "user__demo_access__isnull"
+        date_filter[member_filter] = True
         if model is Attempt:
             if not request.user.has_perm("pbt.view_attempt"):
                 continue

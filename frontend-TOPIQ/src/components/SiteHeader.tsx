@@ -9,6 +9,7 @@ import { Check, ChevronDown, CreditCard, Globe, Layers, LogOut, Menu, Settings, 
 import { useApp } from "@/app/providers";
 import { trackEvent } from "@/lib/analytics";
 import { authContent } from "@/lib/auth/auth-content";
+import { demoContent, demoExpiry } from "@/lib/demo-content";
 import { landingContent, type Language } from "@/lib/landing-content";
 import { isPasswordConfirmPath, localizedPath, unlocalizedPath } from "@/lib/locale-path";
 
@@ -64,7 +65,7 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
     finally { setLoggingOut(false); }
   }
 
-  const navigation = navigationPaths.map((href, index) => (
+  const navigation = navigationPaths.map((href, index) => user?.isDemo && href === "/plans" ? null : (
     <Link key={href} href={localizedPath(href, language)}
       aria-current={routePath === href || ((href === "/vocabulary" || href === "/writing") && routePath.startsWith(`${href}/`)) ? "page" : undefined}
       onClick={() => {
@@ -133,7 +134,7 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
                     setAccountOpen(!accountOpen); setLanguageOpen(false); setMenuOpen(false);
                   }}>
                   <span>{user.nickname}</span>
-                  <span className={`account-tier${user.plusEndsAt ? " is-plus" : ""}`}>{user.plusEndsAt ? "Plus" : "Free"}</span>
+                  <span className={`account-tier${user.plusEndsAt ? " is-plus" : ""}`}>{user.isDemo ? "Demo" : user.plusEndsAt ? "Plus" : "Free"}</span>
                   <ChevronDown className="account-chevron" size={16} strokeWidth={1.7} aria-hidden="true" />
                 </button>
                 <div className="account-menu" id="account-menu" role="group" aria-labelledby="account-trigger" hidden={!accountOpen}>
@@ -142,6 +143,10 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
                     <div className="account-profile-details">
                       <p className="account-profile-name">{user.nickname}</p>
                       <p className="account-profile-email">{user.email}</p>
+                      {user.isDemo && user.plusEndsAt && <p className="mt-2 text-xs leading-relaxed text-primary">
+                        {demoContent[language].expires}
+                        <time className="block" dateTime={user.plusEndsAt}>{demoExpiry(language, user.plusEndsAt)}</time>
+                      </p>}
                     </div>
                   </div>
                   <div className="account-menu-section">
@@ -149,10 +154,10 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
                       <CreditCard size={19} strokeWidth={1.7} aria-hidden="true" />
                       <span>{a.credits}</span>
                     </Link>
-                    <Link href="/plans" aria-current={pathname === "/plans" ? "page" : undefined} onClick={() => setAccountOpen(false)}>
+                    {!user.isDemo && <Link href="/plans" aria-current={pathname === "/plans" ? "page" : undefined} onClick={() => setAccountOpen(false)}>
                       <Layers size={19} strokeWidth={1.7} aria-hidden="true" />
                       <span>{a.plusPlans}</span>
-                    </Link>
+                    </Link>}
                   </div>
                   <div className="account-menu-section">
                     <Link href={localizedPath("/settings", language)} aria-current={routePath.startsWith("/settings") ? "page" : undefined} onClick={() => setAccountOpen(false)}>

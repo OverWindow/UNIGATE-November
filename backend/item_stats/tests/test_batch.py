@@ -3,9 +3,11 @@ from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
+from django.contrib.auth import get_user_model
 from django.test import TransactionTestCase
 from django.utils import timezone
 
+from accounts.models import DemoAccess
 from pbt.bank import load_set
 from pbt.models import Attempt, AttemptItem, Exam
 from pbt.tests.test_core import BankFixtures
@@ -20,6 +22,19 @@ class BatchTests(BankFixtures, TransactionTestCase):
                       mode="practice", status="submitted", started_at=finalized - timedelta(seconds=1),
                       submitted_at=finalized, finalized_at=finalized, title=exam.title)
         return Attempt.objects.create(**{**fields, **overrides})
+
+    def test_demo_answers_remain_excluded_after_the_demo_ends(self):
+        demo = get_user_model().objects.create_user(username="demo")
+        access = DemoAccess.objects.create(user=demo, label="Preview")
+        question = load_set(self.reading.pk, "reading")[0]
+        for owner in ({"user": demo}, {"user": self.user}, {"user": None, "guest_id": uuid4()}):
+            attempt = self.make_attempt(self.exam, timezone.now(), **owner)
+            AttemptItem.objects.create(attempt=attempt, **question, selected_option=2, is_correct=True)
+        self.assertEqual(rebuild_item_stats(timezone.now())["responses"], 2)
+        access.expires_at = timezone.now()
+        access.save()
+        self.assertEqual(rebuild_item_stats(timezone.now())["responses"], 2)
+        self.assertEqual(AttemptItem.objects.count(), 3)
 
     def test_rates_calibration_and_retry_across_versions(self):
         questions = load_set(self.reading.pk, "reading")

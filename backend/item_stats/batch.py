@@ -24,6 +24,7 @@ def _read_responses(forms, as_of):
         return counts, correct_counts, patterns
     attempts = AttemptItem.objects.filter(
         attempt__status="submitted", attempt__finalized_at__lt=as_of, is_correct__isnull=False,
+        attempt__user__demo_access__isnull=True,
     ).select_related("attempt").only(
         "source_item_id", "snapshot", "selected_option", "selected_order", "is_correct",
         "attempt__section", "attempt__exam_format",

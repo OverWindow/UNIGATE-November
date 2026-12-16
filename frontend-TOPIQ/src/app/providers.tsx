@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getSession, signIn, signOut, signUp, type AuthUser, type SignupInput } from "@/lib/auth/auth-api";
+import { setSessionAnalyticsBlocked } from "@/lib/analytics";
 import { creditsRequest, type CreditBalance } from "@/lib/writing/writing-api";
 import type { Language } from "@/lib/landing-content";
 import { isPasswordConfirmPath, localizedPath } from "@/lib/locale-path";
@@ -22,6 +23,7 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 const languageStorageKey = "topiq-language";
+const demoFocusInterval = 30_000;
 
 export default function Providers({ children, initialLanguage }: { children: ReactNode; initialLanguage: Language }) {
   const [language, setLanguageState] = useState<Language>(initialLanguage);
@@ -29,18 +31,54 @@ export default function Providers({ children, initialLanguage }: { children: Rea
   const [status, setStatus] = useState<AppContextValue["status"]>("loading");
   const [creditBalance, setCreditBalance] = useState<CreditBalance | null>(null);
   const updatePlan = useCallback((userId: number, endsAt: string | null) => {
-    setUser(current => current?.id === userId && current.plusEndsAt !== endsAt ? { ...current, plusEndsAt: endsAt } : current);
+    setUser(current => current?.id === userId && !current.isDemo && current.plusEndsAt !== endsAt ? { ...current, plusEndsAt: endsAt } : current);
+  }, []);
+  const nextDemoFocus = useRef(0);
+  const applySession = useCallback((next: AuthUser | null) => {
+    nextDemoFocus.current = 0;
+    setSessionAnalyticsBlocked(!!next?.isDemo);
+    setCreditBalance(null);
+    setUser(next);
+    setStatus(next ? "authenticated" : "anonymous");
   }, []);
   const generation = useRef(0);
   const creditRequest = useRef(0);
 
   useEffect(() => {
-    if (!user?.plusEndsAt) return;
+    if (status !== "authenticated" || !user?.plusEndsAt) return;
     const end = Date.parse(user.plusEndsAt);
     let timer: ReturnType<typeof setTimeout>;
+    let latest = 0;
+    function onDemoFocus() {
+      if (Date.now() >= nextDemoFocus.current) void checkDemo();
+    }
+    async function checkDemo() {
+      const now = Date.now();
+      nextDemoFocus.current = now + demoFocusInterval;
+      const request = ++latest;
+      const session = generation.current;
+      const stale = () => request !== latest || session !== generation.current;
+      try {
+        const next = await getSession(now >= end ? end : 0);
+        if (stale()) return;
+        if (!next?.isDemo || next.id !== user?.id) {
+          generation.current += 1;
+          applySession(next);
+        } else if (next.plusEndsAt !== user.plusEndsAt) {
+          setUser(next);
+        } else if (end <= now) {
+          // The browser clock may be ahead of the server.
+          clearTimeout(timer);
+          timer = setTimeout(checkDemo, demoFocusInterval);
+        }
+      } catch {
+        if (!stale() && end <= now) setStatus("error");
+      }
+    }
     function checkExpiry() {
       const remaining = end - Date.now();
       if (remaining > 0) timer = setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647));
+      else if (user?.isDemo) void checkDemo();
       else {
         const session = generation.current;
         setUser(current => current && current === user ? { ...current, plusEndsAt: null } : current);
@@ -52,8 +90,13 @@ export default function Providers({ children, initialLanguage }: { children: Rea
       }
     }
     checkExpiry();
-    return () => clearTimeout(timer);
-  }, [user]);
+    if (user.isDemo) window.addEventListener("focus", onDemoFocus);
+    return () => {
+      latest++;
+      clearTimeout(timer);
+      window.removeEventListener("focus", onDemoFocus);
+    };
+  }, [user, status, applySession]);
 
   useEffect(() => {
     // Keep the saved language and URL in sync after the initial server render.
@@ -76,6 +119,8 @@ export default function Providers({ children, initialLanguage }: { children: Rea
   const refreshCredits = useCallback(async (signal: AbortSignal) => {
     const session = generation.current;
     const request = ++creditRequest.current;
+    // Let a discarded mount abort before the balance request starts.
+    await Promise.resolve();
     const balance = await creditsRequest<CreditBalance>("", signal);
     // Ignore responses from an older session or an earlier balance request.
     if (!signal.aborted && session === generation.current && request === creditRequest.current) setCreditBalance(balance);
@@ -84,17 +129,17 @@ export default function Providers({ children, initialLanguage }: { children: Rea
 
   const refreshSession = useCallback(async () => {
     const current = ++generation.current;
+    setSessionAnalyticsBlocked(true);
     setCreditBalance(null);
     setStatus("loading");
     try {
       const next = await getSession();
       if (current !== generation.current) return;
-      setUser(next);
-      setStatus(next ? "authenticated" : "anonymous");
+      applySession(next);
     } catch {
       if (current === generation.current) setStatus("error");
     }
-  }, []);
+  }, [applySession]);
 
   useEffect(() => {
     void refreshSession();
@@ -104,22 +149,20 @@ export default function Providers({ children, initialLanguage }: { children: Rea
   const login = useCallback(async (email: string, password: string) => {
     const current = ++generation.current;
     const next = await signIn(email, password);
-    if (current === generation.current) { setCreditBalance(null); setUser(next); setStatus("authenticated"); }
-  }, []);
+    if (current === generation.current) applySession(next);
+  }, [applySession]);
 
   const signup = useCallback(async (input: SignupInput) => {
     const current = ++generation.current;
     const next = await signUp(input);
-    if (current === generation.current) { setCreditBalance(null); setUser(next); setStatus("authenticated"); }
-  }, []);
+    if (current === generation.current) applySession(next);
+  }, [applySession]);
 
   const logout = useCallback(async () => {
-    ++generation.current;
+    const current = ++generation.current;
     await signOut();
-    setCreditBalance(null);
-    setUser(null);
-    setStatus("anonymous");
-  }, []);
+    if (current === generation.current) applySession(null);
+  }, [applySession]);
 
   const value = useMemo(() => ({ language, setLanguage, user, status, refreshSession, updatePlan, creditBalance, refreshCredits, login, signup, logout }),
     [language, setLanguage, user, status, refreshSession, updatePlan, creditBalance, refreshCredits, login, signup, logout]);
