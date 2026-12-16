@@ -8,7 +8,7 @@
 .plan-offer .plan-price-free { color: #286143; }
 .plan-savings { min-height: 20px; color: #286143; font-size: 13px; font-weight: 650; }
 .plan-benefits { display: grid; align-content: start; gap: 8px; list-style: none; padding: 0; margin: 6px 0 0; color: #405370; font-size: 14px; line-height: 1.5; }
-.plan-benefits li { display: flex; align-items: flex-start; gap: 8px; word-break: keep-all; overflow-wrap: anywhere; }
+.plan-benefits li { display: flex; align-items: flex-start; gap: 8px; word-break: var(--ui-word-break, keep-all); overflow-wrap: anywhere; }
 .plan-benefits svg { flex: none; margin-top: 3px; color: #286143; }
 .plan-offer .button { margin-top: 12px; }
 .plan-offer:not(.plan-free) > .plan-benefits { margin-top: 16px; padding-top: 18px; border-top: 1px solid #edf0f5; }

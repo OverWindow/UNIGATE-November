@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useApp } from "@/app/providers";
 import { submitWriting, writingRequest, WritingError, type Evaluation, type EvaluationConfig, type EvaluationUsage, type LearnerAnswer, type Submission } from "@/lib/writing/writing-api";
 import { answerLength, evaluationContent } from "@/lib/writing/writing-evaluation-content";
+import { localizedPath } from "@/lib/locale-path";
 import WritingResultModal from "./WritingResultModal";
 import ManuscriptEditor from "./ManuscriptEditor";
 
@@ -173,7 +174,7 @@ export default function WritingAnswer({ setId, setNumber, slot, draft, config, u
     </form>
     {loginNotice && !user && <div className="writing-login-notice" role="status">
       <p>{t.loginNotice}</p>
-      <Link className="button button-primary" href={`/login?next=${encodeURIComponent(`/writing/sets/${setId}`)}`}>{t.login}</Link>
+      <Link className="button button-primary" href={`${localizedPath("/login", language)}?next=${encodeURIComponent(localizedPath(`/writing/sets/${setId}`, language))}`}>{t.login}</Link>
     </div>}
     {busy && !entry && <p className="writing-evaluation-loading" role="status">{t.processing}</p>}
     {error && !(limitReached && error === "evaluation_limit_reached") && <p role="alert">{t.errors[error] ?? t.errors.default}</p>}

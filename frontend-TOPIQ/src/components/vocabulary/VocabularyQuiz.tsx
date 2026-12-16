@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/app/providers";
 import { getVocabularyAnswer, VocabularyError, vocabularyRequest, type MeaningLanguage, type VocabularyAnswer,
   type VocabularyQuestion, type VocabularyQuiz as QuizData } from "@/lib/vocabulary/vocabulary-api";
-import { vocabularyContent } from "@/lib/vocabulary/vocabulary-content";
+import { defaultMeaningLanguage, vocabularyContent } from "@/lib/vocabulary/vocabulary-content";
 import { localizedPath } from "@/lib/locale-path";
 
 export default function VocabularyQuiz({ id }: { id: string }) {
@@ -24,7 +24,8 @@ export default function VocabularyQuiz({ id }: { id: string }) {
   const [reviewing, setReviewing] = useState(false);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<unknown>(null);
-  const [meaningLanguage, setMeaningLanguage] = useState<MeaningLanguage>("en");
+  const [selectedLanguage, setSelectedLanguage] = useState<MeaningLanguage | null>(null);
+  const meaningLanguage = selectedLanguage ?? defaultMeaningLanguage(language);
   const submission = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLElement>(null);
@@ -146,12 +147,12 @@ export default function VocabularyQuiz({ id }: { id: string }) {
                 <div><h4 id="quiz-explanation">{t.explanation}</h4><p lang="ko">{answer.explanation}</p></div>
               </div>
               <div className="vocabulary-toolbar"><strong lang="ko">{answer.word.korean}</strong>
-                <label>{t.meaningLanguage}<select value={meaningLanguage} onChange={event => setMeaningLanguage(event.target.value as MeaningLanguage)}>
+                <label>{t.meaningLanguage}<select value={meaningLanguage} onChange={event => setSelectedLanguage(event.target.value as MeaningLanguage)}>
                   <option value="en" lang="en">English</option><option value="vi" lang="vi">Tiếng Việt</option><option value="ja" lang="ja">日本語</option>
                   <option value="zh-Hans" lang="zh-Hans">中文（简体）</option><option value="id" lang="id">Bahasa Indonesia</option>
                 </select></label>
               </div>
-              <p lang={answer.word.meanings[meaningLanguage]?.trim() ? meaningLanguage : language}>{answer.word.meanings[meaningLanguage]?.trim() || t.missingMeaning}</p>
+              <p lang={answer.word.meanings[meaningLanguage]?.trim() ? meaningLanguage : undefined}>{answer.word.meanings[meaningLanguage]?.trim() || t.missingMeaning}</p>
             </section>}
           </div>
           <div className="vocabulary-quiz-bottom-bar">

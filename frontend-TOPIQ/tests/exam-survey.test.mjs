@@ -7,7 +7,7 @@ const catalog = JSON.parse(await readFile(new URL("../src/lib/survey-catalog.jso
 const source = (await readFile(new URL("../src/lib/learner-survey.ts", import.meta.url), "utf8"))
   .replace('import catalog from "./survey-catalog.json";', `const catalog = ${JSON.stringify(catalog)};`);
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-const { surveyErrors, emptySurvey, surveyCopy, signupSurveyCopy, currentSurveyYear } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
+const { surveyErrors, emptySurvey, surveyCopy, signupSurveyCopy, currentSurveyYear, choiceLabel } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
 const valid = () => ({ ...emptySurvey(), nationalityCode: "ID", birthYear: 2000, topikReasons: ["employment"],
   koreanStudyDuration: "1_to_2_years", topikExperience: "none", targetTopikLevel: 4, privacyConsent: true });
 
@@ -26,15 +26,19 @@ test("invalid options, duplicates, future years and out of range levels are reje
     assert.ok(surveyErrors({ ...valid(), ...change }).length);
   }
 });
-test("survey copy and selectable choices cover all three languages", () => {
-  for (const language of ["ko", "en", "id"]) {
+test("survey copy and selectable choices cover all five languages", () => {
+  const languages = ["ko", "en", "id", "zh", "vi"];
+  for (const language of languages) {
     assert.deepEqual(Object.keys(surveyCopy[language]), Object.keys(surveyCopy.ko));
     assert.ok(Object.values(surveyCopy[language]).every(value => typeof value === "string" && value.trim()));
     assert.deepEqual(Object.keys(signupSurveyCopy[language]), Object.keys(signupSurveyCopy.ko));
     assert.ok(Object.values(signupSurveyCopy[language]).every(value => typeof value === "string" && value.trim()));
   }
   for (const list of [catalog.reasons, catalog.studyDurations, catalog.experiences]) {
-    assert.ok(list.every(row => row.length === 4 && row.every(value => value.length)));
+    for (const row of list) {
+      assert.ok(row.every(value => value.trim()));
+      assert.deepEqual(languages.map(language => choiceLabel(row, language)), row.slice(1));
+    }
   }
 });
 

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/app/providers";
 import { authContent } from "@/lib/auth/auth-content";
 import { creditsContent } from "@/lib/credits-content";
+import { localizedPath } from "@/lib/locale-path";
 import { creditsRequest, WritingError, type CreditBalance, type CreditEntry } from "@/lib/writing/writing-api";
 import CreditPurchase from "./CreditPurchase";
 import PaymentHistory from "./PaymentHistory";
@@ -24,7 +25,7 @@ export default function CreditsAccount() {
   return <div className="page-container credits-page">
     {status === "loading" ? <p className="catalog-status" role="status">{a.loading}</p>
       : status === "error" ? <div className="catalog-status" role="alert"><p>{a.network}</p><button className="button credits-secondary" onClick={() => void refreshSession()}>{a.retry}</button></div>
-      : status !== "authenticated" || !user ? <div className="catalog-status"><p>{t.loginRequired}</p><Link className="button button-primary" href={`/login?next=${encodeURIComponent(next)}`}>{a.login}</Link></div>
+      : status !== "authenticated" || !user ? <div className="catalog-status"><p>{t.loginRequired}</p><Link className="button button-primary" href={`${localizedPath("/login", language)}?next=${encodeURIComponent(localizedPath(next, language))}`}>{a.login}</Link></div>
       : history && !user.isDemo ? <PaymentHistory key={user.id} />
       : <CreditWallet key={user.id} userId={user.id} returnId={returnId} cancelled={cancelled} />}
     {!user?.isDemo && <div className="billing-notice" id="credit-card-notice"><Info size={16} aria-hidden="true" /><p>{t.cardIssuerNotice}</p></div>}

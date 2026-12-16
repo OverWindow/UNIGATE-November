@@ -1,7 +1,7 @@
 import type { Language } from "./landing-content";
 
 interface HomeContent {
-  hero: { title: string; description: string; action: string };
+  hero: { title: string; description: string; action: string; character: string };
   filmTitle: string;
   pricing: { title: string; trial: string; checkPrice: string };
   guide: { title: string; organizations: string; ministry: string; institute: string; points: string[]; action: string };
@@ -12,7 +12,7 @@ interface HomeContent {
 export const homeContent: Record<Language, HomeContent> = {
   ko: {
     hero: {
-      action: "지금 사용해보기",
+      action: "지금 사용해보기", character: "마우스 움직임에 반응하는 졸업 모자 캐릭터",
       title: "TOPIK II 실력을\n확인해보세요.",
       description: "TOPIK II 읽기와 듣기 50문항을 실전 또는 연습 모드로 풀고,\n정확한 응답 분석과 오답 해설을 확인할 수 있습니다.",
     },
@@ -45,7 +45,7 @@ export const homeContent: Record<Language, HomeContent> = {
   },
   en: {
     hero: {
-      action: "Try it now",
+      action: "Try it now", character: "A character in a graduation cap that follows your pointer",
       title: "Find out where you stand in TOPIK II.",
       description: "Take 50-question TOPIK II reading and listening tests in timed or practice mode,\nthen review detailed response analysis and explanations.",
     },
@@ -78,7 +78,7 @@ export const homeContent: Record<Language, HomeContent> = {
   },
   id: {
     hero: {
-      action: "Coba sekarang",
+      action: "Coba sekarang", character: "Karakter bertopi wisuda yang mengikuti gerakan kursor",
       title: "Ketahui kemampuan TOPIK II Anda.",
       description: "Kerjakan 50 soal membaca dan menyimak TOPIK II dalam mode simulasi atau latihan,\nlalu tinjau analisis jawaban dan pembahasannya.",
     },
@@ -106,6 +106,72 @@ export const homeContent: Record<Language, HomeContent> = {
         { question: "Berapa lama nilai TOPIK berlaku?", answer: "Nilai resmi TOPIK berlaku selama dua tahun sejak tanggal pengumuman hasil. Pastikan nilai masih berlaku pada batas waktu pendaftaran institusi tujuan." },
         { question: "Level berapa yang diperlukan untuk kuliah atau bekerja?", answer: "Level yang diperlukan bergantung pada universitas, jurusan, perusahaan, dan jenis visa. Periksa persyaratan terbaru dalam panduan resmi institusi tujuan." },
         { question: "Apakah nilai simulasi TOPIQ merupakan nilai resmi TOPIK?", answer: "Tidak. Nilai TOPIQ dan perkiraan level membantu Anda memahami kemampuan saat ini dan merencanakan belajar. Untuk memperoleh nilai resmi, ikuti TOPIK yang diselenggarakan oleh National Institute for International Education." },
+      ],
+    },
+  },
+  zh: {
+    hero: {
+      action: "立即体验", character: "跟随指针移动的学士帽吉祥物",
+      title: "测测你的 TOPIK II 水平",
+      description: "选择限时模拟或自由练习，完成 TOPIK II 阅读或听力的 50 道题，\n再查看详细的答题分析和错题解析。",
+    },
+    filmTitle: "认识 TOPIQ",
+    pricing: { title: "免费开始学习", trial: "免费试用 7 天", checkPrice: "查看套餐权益" },
+    guide: {
+      title: "什么是 TOPIK？", organizations: "TOPIK 主办机构", ministry: "韩国教育部", institute: "韩国国立国际教育院",
+      points: ["面向母语非韩语的外国人和海外韩侨", "TOPIK I 评定 1 至 2 级，TOPIK II 评定 3 至 6 级", "官方成绩自公布之日起两年内有效", "由韩国教育部下属的国立国际教育院主办"],
+      action: "查看 TOPIK 官方考试指南",
+    },
+    uses: {
+      title: "TOPIK 成绩有什么用？",
+      description: "学校、用人单位和签证类型不同，所需的等级也不同。\n申请前请确认相关机构的最新要求。",
+      cards: [
+        { title: "赴韩留学", description: "申请韩国大学、研究生院或韩国政府奖学金时，可以用 TOPIK 成绩证明韩语水平。部分学校也将其列为毕业条件。" },
+        { title: "求职与职业发展", description: "韩国及其他国家的企业和公共机构可以通过 TOPIK 成绩了解求职者的韩语水平。" },
+        { title: "签证与居留", description: "申请部分工作签证、永久居留等资格时，可能需要提交 TOPIK 成绩，或可凭成绩获得一定优势。" },
+      ],
+    },
+    faq: {
+      title: "TOPIK 常见问题",
+      items: [
+        { question: "谁可以参加 TOPIK？", answer: "母语非韩语的外国人和海外韩侨可以参加。许多考生通过考试了解自己的韩语水平，或将成绩用于留学、求职和居留资格申请。" },
+        { question: "TOPIK I 和 TOPIK II 有什么区别？", answer: "TOPIK I 面向初级学习者，评定 1 级和 2 级。TOPIK II 面向中高级学习者，评定 3 至 6 级。" },
+        { question: "TOPIK 成绩的有效期是多久？", answer: "官方 TOPIK 成绩自公布之日起两年内有效。请提前确认在申请截止日当天成绩是否仍然有效。" },
+        { question: "申请大学或求职需要达到几级？", answer: "具体等级取决于学校、专业、用人单位和签证类型。请查看申请机构发布的最新招生简章或招聘公告。" },
+        { question: "TOPIQ 模拟考试成绩是官方成绩吗？", answer: "不是。TOPIQ 的分数和预估等级仅供了解当前水平、制定学习计划时参考。要取得官方成绩，需参加韩国国立国际教育院主办的 TOPIK 考试。" },
+      ],
+    },
+  },
+  vi: {
+    hero: {
+      action: "Thử ngay", character: "Nhân vật đội mũ tốt nghiệp chuyển động theo con trỏ",
+      title: "Bạn đang ở trình độ nào trong kỳ thi TOPIK II?",
+      description: "Làm 50 câu đọc hoặc nghe TOPIK II ở chế độ thi thử có tính giờ hoặc luyện tập,\nsau đó xem phân tích chi tiết và lời giải cho những câu sai.",
+    },
+    filmTitle: "Khám phá TOPIQ",
+    pricing: { title: "Bắt đầu miễn phí", trial: "Dùng thử miễn phí 7 ngày", checkPrice: "Xem quyền lợi" },
+    guide: {
+      title: "TOPIK là kỳ thi gì?", organizations: "Đơn vị tổ chức TOPIK", ministry: "Bộ Giáo dục Hàn Quốc", institute: "Viện Giáo dục Quốc tế Quốc gia Hàn Quốc",
+      points: ["Dành cho người nước ngoài và người Hàn Quốc ở nước ngoài có tiếng mẹ đẻ không phải là tiếng Hàn", "TOPIK I đánh giá cấp 1 và 2, TOPIK II đánh giá từ cấp 3 đến cấp 6", "Kết quả chính thức có giá trị trong 2 năm kể từ ngày công bố", "Do Viện Giáo dục Quốc tế Quốc gia trực thuộc Bộ Giáo dục Hàn Quốc tổ chức"],
+      action: "Xem hướng dẫn chính thức về TOPIK",
+    },
+    uses: {
+      title: "Kết quả TOPIK dùng để làm gì?",
+      description: "Yêu cầu về cấp độ tùy thuộc vào trường, nhà tuyển dụng và loại thị thực.\nHãy kiểm tra yêu cầu mới nhất của đơn vị tiếp nhận trước khi nộp hồ sơ.",
+      cards: [
+        { title: "Du học Hàn Quốc", description: "Kết quả TOPIK có thể dùng để chứng minh năng lực tiếng Hàn khi xét tuyển hoặc xét tốt nghiệp đại học, sau đại học và khi xin học bổng Chính phủ Hàn Quốc." },
+        { title: "Việc làm và sự nghiệp", description: "Doanh nghiệp và cơ quan công lập tại Hàn Quốc cũng như ở các nước khác có thể dùng kết quả TOPIK để đánh giá năng lực tiếng Hàn của ứng viên." },
+        { title: "Thị thực và cư trú", description: "Kết quả TOPIK có thể là yêu cầu bắt buộc hoặc là lợi thế khi xin một số loại thị thực lao động, quyền thường trú và các tư cách cư trú khác." },
+      ],
+    },
+    faq: {
+      title: "Câu hỏi thường gặp về TOPIK",
+      items: [
+        { question: "Ai có thể thi TOPIK?", answer: "Người nước ngoài và người Hàn Quốc ở nước ngoài có tiếng mẹ đẻ không phải là tiếng Hàn có thể dự thi. Nhiều người thi để biết trình độ của mình hoặc để nộp hồ sơ du học, xin việc hay xin tư cách cư trú." },
+        { question: "TOPIK I và TOPIK II khác nhau thế nào?", answer: "TOPIK I dành cho người học sơ cấp và đánh giá cấp 1, 2. TOPIK II dành cho người học trung cấp và cao cấp, đánh giá từ cấp 3 đến cấp 6." },
+        { question: "Kết quả TOPIK có giá trị trong bao lâu?", answer: "Kết quả TOPIK chính thức có giá trị trong 2 năm kể từ ngày công bố. Hãy kiểm tra xem kết quả của bạn còn hiệu lực vào hạn cuối nộp hồ sơ hay không." },
+        { question: "Cần TOPIK cấp mấy để vào đại học hoặc xin việc?", answer: "Cấp độ cần đạt tùy thuộc vào trường, ngành học, nhà tuyển dụng và loại thị thực. Hãy kiểm tra yêu cầu mới nhất trong thông báo chính thức của đơn vị tiếp nhận hồ sơ." },
+        { question: "Điểm thi thử trên TOPIQ có phải là kết quả TOPIK chính thức không?", answer: "Không. Điểm và cấp độ dự đoán trên TOPIQ giúp bạn đánh giá trình độ hiện tại và lập kế hoạch học tập. Để có kết quả chính thức, bạn cần dự kỳ thi TOPIK do Viện Giáo dục Quốc tế Quốc gia Hàn Quốc tổ chức." },
       ],
     },
   },

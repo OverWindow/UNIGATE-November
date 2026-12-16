@@ -10,14 +10,9 @@ import { useApp } from "@/app/providers";
 import { trackEvent } from "@/lib/analytics";
 import { authContent } from "@/lib/auth/auth-content";
 import { demoContent, demoExpiry } from "@/lib/demo-content";
-import { landingContent, type Language } from "@/lib/landing-content";
-import { isPasswordConfirmPath, localizedPath, unlocalizedPath } from "@/lib/locale-path";
+import { landingContent } from "@/lib/landing-content";
+import { isPasswordConfirmPath, languages, languageTag, localizedPath, unlocalizedPath } from "@/lib/locale-path";
 
-const languages: { code: Language; name: string }[] = [
-  { code: "ko", name: "한국어" },
-  { code: "en", name: "English" },
-  { code: "id", name: "Bahasa Indonesia" },
-];
 const navigationPaths = ["/", "/plans", "/pbt", "/ibt", "/vocabulary", "/writing"] as const;
 
 export function Logo({ className = "", loading = "lazy" }: { className?: string; loading?: "eager" | "lazy" }) {
@@ -43,8 +38,8 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
   const a = authContent[language];
   const isPasswordConfirm = isPasswordConfirmPath(pathname);
   const isAuthPage = isPasswordConfirm || ["/login", "/signup", "/verify-email", "/forgot-password"].includes(routePath);
-  const loginHref = authHref || (isAuthPage
-    ? "/login" : `/login?next=${encodeURIComponent(pathname)}`);
+  const loginPath = localizedPath("/login", language);
+  const loginHref = authHref || (isAuthPage ? loginPath : `${loginPath}?next=${encodeURIComponent(pathname)}`);
 
   useEffect(() => {
     if (!languageOpen && !accountOpen) return;
@@ -106,10 +101,16 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
                 <Globe size={21} strokeWidth={1.6} aria-hidden="true" />
               </button>
               <div className="language-options" id="language-options" role="group" aria-label={t.accessibility.language} hidden={!languageOpen}>
-                {languages.map(({ code, name }) => <button key={code} type="button" lang={code} aria-pressed={language === code} onClick={() => {
-                  setLanguage(code);
+                {languages.map(({ code, name }) => <button key={code} type="button" lang={languageTag(code)} aria-pressed={language === code} onClick={() => {
                   setLanguageOpen(false);
-                  if (isPasswordConfirm) return;
+                  setLanguage(code);
+                  if (language === code || isPasswordConfirm) return;
+                  trackEvent("select_content", {
+                    content_type: "language", content_id: code, previous_language: language,
+                    page_location: window.location.origin + localizedPath("/", language), page_referrer: "",
+                  });
+                  // Reloading would discard drafts or trigger automatic submission of a timed test.
+                  if (routePath === "/verify-email" || /^\/(?:(?:pbt|ibt)\/attempts|(?:writing|vocabulary)\/sets)\//.test(routePath)) return;
                   const path = unlocalizedPath(window.location.pathname);
                   window.location.assign(`${localizedPath(path, code)}${window.location.search}${window.location.hash}`);
                 }}>
@@ -150,11 +151,11 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
                     </div>
                   </div>
                   <div className="account-menu-section">
-                    <Link href="/credits" aria-current={pathname === "/credits" ? "page" : undefined} onClick={() => setAccountOpen(false)}>
+                    <Link href={localizedPath("/credits", language)} aria-current={routePath === "/credits" ? "page" : undefined} onClick={() => setAccountOpen(false)}>
                       <CreditCard size={19} strokeWidth={1.7} aria-hidden="true" />
                       <span>{a.credits}</span>
                     </Link>
-                    {!user.isDemo && <Link href="/plans" aria-current={pathname === "/plans" ? "page" : undefined} onClick={() => setAccountOpen(false)}>
+                    {!user.isDemo && <Link href={localizedPath("/plans", language)} aria-current={routePath === "/plans" ? "page" : undefined} onClick={() => setAccountOpen(false)}>
                       <Layers size={19} strokeWidth={1.7} aria-hidden="true" />
                       <span>{a.plusPlans}</span>
                     </Link>}
@@ -180,8 +181,10 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
               <Link className="header-login" href={loginHref} onNavigate={(event) => {
                 if (authHref || isAuthPage) return;
                 event.preventDefault();
-                const current = window.location.pathname + window.location.search + window.location.hash;
-                router.push(`/login?next=${encodeURIComponent(current)}`);
+                const { pathname, search, hash } = window.location;
+                // A result email's token must stay out of the login query string.
+                const current = pathname + search + (new URLSearchParams(hash.slice(1)).has("token") ? "" : hash);
+                router.push(`${loginPath}?next=${encodeURIComponent(current)}`);
               }}>{a.login}</Link>
             )}
             <button className="menu-toggle" type="button" ref={menuButton} aria-label={menuOpen ? t.accessibility.closeMenu : t.accessibility.openMenu} aria-controls="mobile-navigation" aria-expanded={menuOpen} onClick={() => { setMenuOpen(!menuOpen); setLanguageOpen(false); setAccountOpen(false); }}>

@@ -3,12 +3,25 @@ import { getEventListeners } from "node:events";
 import { readFile } from "node:fs/promises";
 import { after, test } from "node:test";
 import ts from "typescript";
+import { defaultMeaningLanguage, vocabularyLevelLabel, vocabularyContent } from "../src/lib/vocabulary/vocabulary-content.ts";
 
 const originalFetch = globalThis.fetch;
 after(() => { globalThis.fetch = originalFetch; });
 const source = await readFile(new URL("../src/lib/vocabulary/vocabulary-api.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
 const api = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
+
+test("new UI languages use the existing vocabulary translation keys without changing legacy defaults", () => {
+  assert.equal(defaultMeaningLanguage("zh"), "zh-Hans");
+  assert.equal(defaultMeaningLanguage("vi"), "vi");
+  for (const language of ["ko", "en", "id"]) assert.equal(defaultMeaningLanguage(language), "en");
+  assert.equal(vocabularyLevelLabel(3, "zh"), "3级");
+  assert.equal(vocabularyLevelLabel(6, "vi"), "Cấp 6");
+  for (const language of ["zh", "vi"]) {
+    assert.deepEqual(Object.keys(vocabularyContent[language]).sort(), Object.keys(vocabularyContent.ko).sort());
+    assert.ok(Object.values(vocabularyContent[language]).every(value => value.trim()));
+  }
+});
 
 test("vocabulary reads do not create learning progress or fetch a CSRF token", async () => {
   const calls = [];

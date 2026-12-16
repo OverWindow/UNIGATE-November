@@ -136,17 +136,22 @@ class FeedbackTests(FeedbackFixture, TestCase):
 
     @patch("pbt.views.send_result_email")
     def test_both_formats_require_email_link_and_cross_browser_access_is_read_only(self, send):
-        for attempt in (self.attempt, self.make_attempt("ibt")):
+        for attempt, language in ((self.attempt, "zh"), (self.make_attempt("ibt"), "vi")):
             self.assertEqual(self.client.get(self.path(attempt) + "result/").status_code, 403)
-            result = self.send(attempt)
+            result = self.send(attempt, language=language)
             self.assertEqual(result.status_code, 202)
             token = send.call_args.args[2]
+            self.assertEqual(send.call_args.args[3], language)
             self.assertNotIn(token, result.content.decode())
-            self.assertEqual(ExamAttemptFeedback.objects.get(attempt=attempt).result_token_hash, token_hash(token))
+            feedback = ExamAttemptFeedback.objects.get(attempt=attempt)
+            self.assertEqual(feedback.result_token_hash, token_hash(token))
+            self.assertEqual(feedback.language, language)
             self.assertEqual(self.client.get(self.path(attempt) + "result/").status_code, 403)
             self.assertEqual(self.verify(token, attempt, Client()).status_code, 401)
             reader = self.signed_in_reader()
-            self.assertEqual(self.verify(token, attempt, reader).status_code, 200)
+            access = self.verify(token, attempt, reader)
+            self.assertEqual(access.status_code, 200)
+            self.assertEqual(access.json()["language"], language)
             body = reader.get(self.path(attempt) + "result/").json()
             self.assertEqual(body["score"], 2)
             self.assertEqual(body["items"][0]["explanation"], "SECRET EXPLANATION")
@@ -180,7 +185,7 @@ class FeedbackTests(FeedbackFixture, TestCase):
     @patch("pbt.views.send_result_email")
     def test_required_inputs_invalid_types_and_conditional_fields_are_rejected(self, send):
         cases = [{"email": "bad"}, {"email": []}, {"rating": True}, {"rating": 0}, {"rating": 6},
-                 {"rating": 2.5}, {"language": []}, {"survey": None},
+                 {"rating": 2.5}, {"language": []}, {"language": "zh-Hans"}, {"survey": None},
                  *[{"survey": survey_input(**change)} for change in (
                      {"birthYear": True}, {"birthYear": timezone.localdate().year + 1},
                      {"nationalityCode": "XX"}, {"topikReasons": [[]]}, {"topikReasons": []},
@@ -355,12 +360,17 @@ class SurveyContractTests(SimpleTestCase):
         self.assertIsNone(value["current_topik_level"])
         self.assertEqual(value["topik_reason_other"], "")
         attempt = Attempt(id=uuid.uuid4(), exam_format="ibt", title="<Synthetic>", section="listening", mode="timed")
-        for language in ("ko", "en", "id"):
+        for language in ("ko", "en", "id", "zh", "vi"):
             body = build_result_email(attempt, "token/&", language)
-            self.assertIn(f"/ibt/attempts/{attempt.pk}/result#token=token%2F%26", body["textContent"])
+            prefix = "" if language == "ko" else f"/{language}"
+            path = f"{prefix}/ibt/attempts/{attempt.pk}/result#token=token%2F%26"
+            self.assertIn(path, body["textContent"])
+            self.assertIn(path, body["htmlContent"])
+            tag = "zh-Hans" if language == "zh" else language
+            self.assertIn(f'lang="{tag}"', body["htmlContent"])
             self.assertIn("&lt;Synthetic&gt;", body["htmlContent"])
             self.assertNotIn("<Synthetic>", body["htmlContent"])
-            details = {"ko": "실전", "en": "Timed", "id": "Simulasi"}[language]
+            details = {"ko": "실전", "en": "Timed", "id": "Simulasi", "zh": "限时模拟", "vi": "Thi thử"}[language]
             self.assertIn(details, body["textContent"])
             self.assertIn(details, body["htmlContent"])
 

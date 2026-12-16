@@ -12,6 +12,7 @@ const require = createRequire(import.meta.url);
 const originalFetch = globalThis.fetch;
 const balance = { available: 73, balance: 83, reserved: 10 };
 const price = { priceId: "price_test_topiq", amount: 6700, currency: "krw", credits: 1000 };
+const languagePaths = [["ko", ""], ["en", "/en"], ["id", "/id"], ["zh", "/zh"], ["vi", "/vi"]];
 let path, session, requests, effects, search, plansDialog;
 
 // Render actual component trees and run their mount effects without a browser.
@@ -66,10 +67,18 @@ imports["@/lib/exam/pbt-api"] = load("lib/exam/pbt-api.ts");
 const { default: ExamHistory } = load("app/settings/exam-history/ExamHistory.tsx");
 imports["@/app/settings/exam-history/ExamHistory"] = { default: ExamHistory };
 imports["../SiteHeader"] = imports["../SiteFooter"] = { default: () => null };
+imports["@/components/SiteHeader"] = imports["@/components/SiteFooter"] = { default: () => null };
+imports["../open-source-licenses/licenses.css"] = imports["./credits.css"] = {};
+imports["@/components/PolicyDocument"] = load("components/PolicyDocument.tsx");
+const { default: TermsPage } = load("app/terms/page.tsx");
+const { default: PrivacyPage } = load("app/privacy/page.tsx");
+const { default: OpenSourceLicenses } = load("components/OpenSourceLicenses.tsx");
 const { default: PbtCatalog } = load("components/pbt/PbtCatalog.tsx");
 imports["./SettingsLinks"] = load("app/settings/SettingsLinks.tsx");
 const { default: SettingsPage } = load("app/settings/page.tsx");
 const { default: CreditsAccount } = load("components/credits/CreditsAccount.tsx");
+imports["@/components/credits/CreditsAccount"] = { default: CreditsAccount };
+const { generateMetadata: creditMetadata } = load("app/credits/page.tsx");
 const { default: PlansAccount } = load("components/credits/PlansAccount.tsx");
 const { default: WritingCreditBadge } = load("components/writing/WritingCreditBadge.tsx");
 imports["./ManuscriptEditor"] = load("components/writing/ManuscriptEditor.tsx");
@@ -128,6 +137,29 @@ beforeEach(() => {
 });
 afterEach(() => { delete globalThis.document; delete globalThis.window; globalThis.fetch = originalFetch; });
 
+test("Chinese and Vietnamese policies keep the subscription prices, retention periods and license links", async () => {
+  for (const [language, title, license, prices, retention] of [
+    ["zh", "我的积分", "开源许可证", ["9,900 韩元", "23,900 韩元", "43,900 韩元"], ["5 年", "3 年"]],
+    ["vi", "Điểm của tôi", "Giấy phép nguồn mở", ["9.900 won", "23.900 won", "43.900 won"], ["5 năm", "3 năm"]],
+  ]) {
+    session.language = language;
+    assert.equal((await creditMetadata()).title, title + " | TOPIQ");
+    const terms = mount(TermsPage);
+    const privacy = mount(PrivacyPage);
+    const notices = mount(() => React.createElement(OpenSourceLicenses, { entries: [], bundled: [] }));
+    assert.equal(terms.html.match(/<section /g).length, 6);
+    assert.equal(privacy.html.match(/<section /g).length, 8);
+    for (const price of prices) assert.ok(terms.html.includes(price));
+    for (const period of retention) assert.ok(privacy.html.includes(period));
+    assert.ok(terms.html.includes(`href="/${language}/open-source-licenses">${license}</a>`));
+    assert.ok(notices.html.includes(`<h1>${license}</h1>`));
+    assert.doesNotMatch(terms.html + privacy.html + notices.html, /[가-힣]/);
+    terms.unmount();
+    privacy.unmount();
+    notices.unmount();
+  }
+});
+
 test("only signed-in users request the price; returning guests keep their order when signing in", () => {
   const wallet = mount(CreditsAccount);
   assert.match(wallet.html, /충전 가격을 불러오는 중/);
@@ -138,12 +170,15 @@ test("only signed-in users request the price; returning guests keep their order 
   session.status = "anonymous";
   const orderId = "b73071f7-5483-40d7-b61b-3a5ecf8ae60c";
   search = new URLSearchParams({ purchase: orderId });
-  const guest = mount(CreditsAccount);
-  assert.doesNotMatch(guest.html, /충전 가격/);
-  assert.doesNotMatch(guest.html, /결제 내역/);
+  for (const [language, prefix] of languagePaths) {
+    session.language = language;
+    const guest = mount(CreditsAccount);
+    assert.doesNotMatch(guest.html, /충전 가격/);
+    assert.doesNotMatch(guest.html, /결제 내역/);
+    assert.ok(guest.html.includes(`href="${prefix}/login?next=${encodeURIComponent(prefix + "/credits?purchase=" + orderId)}"`));
+    guest.unmount();
+  }
   assert.equal(requests.filter(call => call.url === "/api/credits/price/").length, 1);
-  assert.ok(guest.html.includes(encodeURIComponent(`/credits?purchase=${orderId}`)));
-  guest.unmount();
 });
 
 test("a return from Checkout checks the order before refreshing the wallet, even on a cancel return", async () => {
@@ -168,7 +203,7 @@ test("a return from Checkout checks the order before refreshing the wallet, even
 
 test("returning from card setup or Plus Checkout checks the order silently", async () => {
   const id = crypto.randomUUID();
-  for (const language of ["ko", "en", "id"]) {
+  for (const [language] of languagePaths) {
     session.language = language;
     for (const trial of [undefined, { status: "awaiting_card" }]) {
       const calls = [];
@@ -298,10 +333,14 @@ test("settings follows plans in the account menu", () => {
 });
 
 test("the desktop and mobile menus put localized plans after home and mark the current page", () => {
-  for (const [language, prefix, home, plans] of [["ko", "", "홈", "요금제"], ["en", "/en", "Home", "Plans"], ["id", "/id", "Beranda", "Paket"]]) {
+  for (const [language, prefix, home, plans] of [
+    ["ko", "", "홈", "요금제"], ["en", "/en", "Home", "Plans"], ["id", "/id", "Beranda", "Paket"],
+    ["zh", "/zh", "首页", "套餐"], ["vi", "/vi", "Trang chủ", "Gói dịch vụ"],
+  ]) {
     session.language = language;
     path = `${prefix}/plans`;
     const header = mount(SiteHeader);
+    assert.ok(header.html.includes(`href="${prefix}/credits"`));
     const menus = [...header.html.matchAll(/<nav class="(?:desktop|mobile)-navigation"[^>]*>(.*?)<\/nav>/g)];
     assert.equal(menus.length, 2);
     for (const [, links] of menus) {
@@ -315,14 +354,16 @@ test("demo accounts show the editable KST deadline and keep learning links witho
   const { demoContent } = require("../src/lib/demo-content.ts");
   window.location.hash = "";
   session.user = { id: 1, isDemo: true, plusEndsAt: "2030-12-31T16:20:00Z" };
-  for (const [language, prefix] of [["ko", ""], ["en", "/en"], ["id", "/id"]]) {
+  for (const [language, prefix] of languagePaths) {
     session.language = language;
     path = prefix + "/settings";
     const settings = await SettingsPage();
     const menu = mount(SiteHeader, () => settings);
     assert.match(menu.html, />Demo<\/span>/);
     assert.ok(menu.html.includes(demoContent[language].expires));
-    assert.match(menu.html, /2031.*01[:.]20 KST/);
+    const expiry = menu.html.match(/<time [^>]*>(.*?) KST<\/time>/)[1];
+    assert.match(expiry, /2031/);
+    assert.match(expiry, /01[:.]20/);
     assert.ok(menu.html.includes(`href="${prefix}/settings/exam-history"`));
     assert.ok(menu.html.includes(`href="${prefix}/settings/contact"`));
     assert.doesNotMatch(menu.html, /href="[^"]*\/(plans|password|refunds|subscription)"/);
@@ -355,7 +396,7 @@ test("guests can browse all plans and each Plus card returns them to plans after
   session.user = null;
   session.status = "anonymous";
   const { plansContent } = require("../src/lib/plans-content.ts");
-  for (const language of ["ko", "en", "id"]) {
+  for (const [language, prefix] of languagePaths) {
     session.language = language;
     const page = mount(PlansAccount);
     const [free, ...offers] = page.html.match(/<article\b[\s\S]*?<\/article>/g) ?? [];
@@ -367,7 +408,6 @@ test("guests can browse all plans and each Plus card returns them to plans after
       const price = new Intl.NumberFormat(language, { style: "currency", currency: "KRW" }).format(amounts[index]);
       assert.ok(card.includes(price));
       assert.equal((card.match(/<li>/g) ?? []).length, 3);
-      const prefix = language === "ko" ? "" : `/${language}`;
       const label = index === 0 ? plansContent[language].trial.start : plansContent[language].trial.pay;
       assert.ok(card.includes(`href="${prefix}/login?next=${encodeURIComponent(prefix + "/plans")}">${label}</a>`));
     }
@@ -451,7 +491,7 @@ test("monthly rejoining starts a paid checkout while eligible accounts require a
 test("trial confirmation shows the quoted terms and can be submitted without a checkbox in every language", () => {
   const { plansContent, billingTime, planAmount } = require("../src/lib/plans-content.ts");
   const quote = { endsAt: "2099-09-20T01:45:16Z", consentVersion: "v1", priceId: "price-monthly", amount: 9900, currency: "krw" };
-  for (const language of ["ko", "en", "id"]) {
+  for (const [language] of languagePaths) {
     session.language = language;
     const TrialConsent = imports["./TrialConsent"].default;
     const page = mount(() => React.createElement(TrialConsent, { quote, busy: false, onConfirm() {} }));
@@ -511,7 +551,7 @@ test("subscription settings fetch only the signed-in member's summary and preser
   requests.length = 0;
   session.user = null;
   session.status = "anonymous";
-  for (const [language, prefix] of [["ko", ""], ["en", "/en"], ["id", "/id"]]) {
+  for (const [language, prefix] of languagePaths) {
     session.language = language;
     const page = mount(SubscriptionSettings);
     assert.ok(page.html.includes(`href="${prefix}/login?next=${encodeURIComponent(prefix + "/settings/subscription")}"`));
@@ -663,12 +703,12 @@ test("the billing button opens a single portal session returning to the localize
     if (type === "button") click = props.onClick;
     return jsx(type, props, key);
   });
-  for (const [language, prefix] of [["ko", ""], ["en", "en/"], ["id", "id/"]]) {
+  for (const [language, prefix] of languagePaths) {
     session.language = language;
     const account = { active: false, currentPlanMonths: null, endsAt: null, subscription: null, canOpenBillingPortal: true };
     const page = mount(() => React.createElement(SubscriptionSummary, { account }));
     await Promise.all([click(), click()]);
-    assert.deepEqual(posts.splice(0), [["/api/credits/billing-portal/", { from: prefix + "settings/subscription" }]]);
+    assert.deepEqual(posts.splice(0), [["/api/credits/billing-portal/", { from: (prefix + "/settings/subscription").slice(1) }]]);
     assert.deepEqual(visits.splice(0), [portalUrl]);
     page.unmount();
   }
@@ -694,17 +734,21 @@ test("payment history remains available by URL without a wallet button", async (
   wallet.unmount();
   requests.length = 0;
   search = new URLSearchParams({ history: "payments" });
-  const history = mount(CreditsAccount);
-  await setImmediate();
-  assert.deepEqual(requests, [{ url: "/api/credits/purchases/?page=1", method: "GET" }]);
-  history.unmount();
+  for (const [language, prefix] of languagePaths) {
+    session.language = language;
+    const history = mount(CreditsAccount);
+    await setImmediate();
+    assert.deepEqual(requests.splice(0), [{ url: "/api/credits/purchases/?page=1", method: "GET" }]);
+    assert.ok(history.html.includes(`href="${prefix}/credits"`));
+    history.unmount();
+  }
 });
 
 test("the settings list links to localized exam history, subscription management and refunds without fetching data", async () => {
   const { paymentHistoryContent } = require("../src/lib/credits-content.ts");
   const { pbtContent } = require("../src/lib/exam/pbt-content.ts");
   const { plansContent } = require("../src/lib/plans-content.ts");
-  for (const [language, prefix] of [["ko", ""], ["en", "/en"], ["id", "/id"]]) {
+  for (const [language, prefix] of languagePaths) {
     session.language = language;
     const page = await SettingsPage();
     const tree = mount(() => page);
@@ -722,7 +766,7 @@ test("exam history waits for sign-in and preserves the localized return path", a
   session.user = null;
   for (const status of ["loading", "error", "anonymous"]) {
     session.status = status;
-    for (const [language, prefix] of [["ko", ""], ["en", "/en"], ["id", "/id"]]) {
+    for (const [language, prefix] of languagePaths) {
       session.language = language;
       const page = mount(ExamHistory);
       const loginHref = prefix + "/login?next=" + encodeURIComponent(prefix + "/settings/exam-history");
@@ -802,6 +846,7 @@ test("public refund details link back to settings and keep their language on sig
   session.status = "anonymous";
   for (const [language, prefix, title] of [
     ["ko", "", "일회성 크레딧 환불"], ["en", "/en", "One-time credit refunds"], ["id", "/id", "Pengembalian dana isi ulang satu kali"],
+    ["zh", "/zh", "单次积分充值退款"], ["vi", "/vi", "Hoàn tiền cho lần nạp điểm lẻ"],
   ]) {
     session.language = language;
     const tree = mount(RefundSettings);
@@ -858,7 +903,10 @@ test("unused orders offer a full refund and each contact button selects its own 
 test("refund settings link each order to its localized refund card", async () => {
   const { PaymentRow } = imports["./PaymentHistory"];
   const { contactContent } = require("../src/lib/contact-content.ts");
-  for (const [language, prefix, label] of [["ko", "", "주문번호"], ["en", "/en", "Order number"], ["id", "/id", "Nomor pesanan"]]) {
+  for (const [language, prefix, label] of [
+    ["ko", "", "주문번호"], ["en", "/en", "Order number"], ["id", "/id", "Nomor pesanan"],
+    ["zh", "/zh", "订单号"], ["vi", "/vi", "Mã đơn hàng"],
+  ]) {
     session.language = language;
     const order = { id: crypto.randomUUID(), paidAt: "2026-11-21T12:00:00Z", credits: 1000, remainingCredits: 900, refundState: "contact" };
     const row = mount(() => React.createElement(PaymentRow, { order, amount: "₩4,900", disabled: false, onRefund() {} }));
@@ -923,7 +971,7 @@ test("only confirming a new full refund submits it and checking an existing requ
 
 test("the billing dialog shows selectable order details and email instructions in each supported language", () => {
   const { default: BillingContactDialog } = imports["./BillingContactDialog"];
-  for (const [language, copy] of [["ko", "복사"], ["en", "Copy"], ["id", "Salin"]]) {
+  for (const [language, copy] of [["ko", "복사"], ["en", "Copy"], ["id", "Salin"], ["zh", "复制"], ["vi", "Sao chép"]]) {
     session.language = language;
     const id = crypto.randomUUID();
     const tree = mount(() => React.createElement(BillingContactDialog, { orderId: id, onDismiss() {} }));
@@ -933,6 +981,26 @@ test("the billing dialog shows selectable order details and email instructions i
     assert.match(tree.html, /Gmail/);
     assert.doesNotMatch(tree.html, /mailto:/);
     tree.unmount();
+  }
+});
+
+test("a top-up saves the language before leaving for Stripe's shared return URL", async t => {
+  const clicks = capturePaymentButtons(t);
+  const steps = [];
+  session.setLanguage = code => steps.push(code);
+  window.location.assign = url => steps.push(url);
+  savedCheckout(t, crypto.randomUUID());
+  const checkoutUrl = "https://checkout.stripe.com/example";
+  globalThis.fetch = async url => Response.json(url === "/api/csrf/" ? { csrfToken: "synthetic" } :
+    { id: "order", status: "pending", checkoutUrl });
+  for (const [language, label] of [["zh", "继续"], ["vi", "Tiếp tục"]]) {
+    session.language = language;
+    const page = mountPurchaseButton();
+    page.click();
+    clicks[label]();
+    await setImmediate();
+    assert.deepEqual(steps.splice(0), [language, checkoutUrl]);
+    page.unmount();
   }
 });
 

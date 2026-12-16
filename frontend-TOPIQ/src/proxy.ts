@@ -39,7 +39,7 @@ function agentFamily(value: string | null) {
 
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const match = pathname.match(/^\/(en|id)(?=\/|$)/);
+  const match = pathname.match(/^\/(en|id|zh|vi)(?=\/|$)/);
   const pagePath = match ? pathname.slice(match[0].length) || "/" : pathname;
   if (/^\/(login|signup)\/?$/.test(pagePath) && metaExternalAgent.test(request.headers.get("user-agent") ?? "")) {
     return new NextResponse(null, { status: 403, headers: { "Cache-Control": "private, no-store" } });
@@ -75,7 +75,7 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-topiq-locale", language);
 
   if (match) {
-    const url = request.nextUrl.clone();
+    const url = new URL(request.url);
     url.pathname = pagePath;
     return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
   }

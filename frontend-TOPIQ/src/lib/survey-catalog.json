@@ -257,43 +257,57 @@
       "university",
       "한국 대학 입학",
       "University admission in Korea",
-      "Masuk universitas di Korea"
+      "Masuk universitas di Korea",
+      "申请韩国大学",
+      "Vào đại học tại Hàn Quốc"
     ],
     [
       "graduate_school",
       "대학원 진학",
       "Graduate school",
-      "Pascasarjana"
+      "Pascasarjana",
+      "攻读研究生学位",
+      "Học sau đại học"
     ],
     [
       "employment",
       "취업",
       "Employment",
-      "Pekerjaan"
+      "Pekerjaan",
+      "求职",
+      "Tìm việc làm"
     ],
     [
       "visa",
       "비자 취득·연장",
       "Visa application or extension",
-      "Pengajuan atau perpanjangan visa"
+      "Pengajuan atau perpanjangan visa",
+      "申请或延长签证",
+      "Xin hoặc gia hạn thị thực"
     ],
     [
       "graduation",
       "졸업 요건 충족",
       "Graduation requirements",
-      "Persyaratan kelulusan"
+      "Persyaratan kelulusan",
+      "满足毕业要求",
+      "Đáp ứng yêu cầu tốt nghiệp"
     ],
     [
       "proficiency",
       "한국어 실력 확인",
       "Assess Korean proficiency",
-      "Mengukur kemampuan bahasa Korea"
+      "Mengukur kemampuan bahasa Korea",
+      "评估韩语水平",
+      "Đánh giá năng lực tiếng Hàn"
     ],
     [
       "other",
       "기타",
       "Other",
-      "Lainnya"
+      "Lainnya",
+      "其他",
+      "Khác"
     ]
   ],
   "studyDurations": [
@@ -301,31 +315,41 @@
       "under_6_months",
       "6개월 미만",
       "Less than 6 months",
-      "Kurang dari 6 bulan"
+      "Kurang dari 6 bulan",
+      "不到6个月",
+      "Dưới 6 tháng"
     ],
     [
       "6_to_12_months",
       "6개월~1년",
       "6 months–1 year",
-      "6 bulan–1 tahun"
+      "6 bulan–1 tahun",
+      "6个月至1年",
+      "6 tháng đến 1 năm"
     ],
     [
       "1_to_2_years",
       "1~2년",
       "1–2 years",
-      "1–2 tahun"
+      "1–2 tahun",
+      "1至2年",
+      "1–2 năm"
     ],
     [
       "2_to_3_years",
       "2~3년",
       "2–3 years",
-      "2–3 tahun"
+      "2–3 tahun",
+      "2至3年",
+      "2–3 năm"
     ],
     [
       "over_3_years",
       "3년 이상",
       "3 years or more",
-      "3 tahun atau lebih"
+      "3 tahun atau lebih",
+      "3年及以上",
+      "Từ 3 năm trở lên"
     ]
   ],
   "experiences": [
@@ -333,25 +357,33 @@
       "none",
       "없음",
       "None",
-      "Belum pernah"
+      "Belum pernah",
+      "从未参加过",
+      "Chưa từng thi"
     ],
     [
       "once",
       "1회",
       "Once",
-      "1 kali"
+      "1 kali",
+      "1次",
+      "1 lần"
     ],
     [
       "twice",
       "2회",
       "Twice",
-      "2 kali"
+      "2 kali",
+      "2次",
+      "2 lần"
     ],
     [
       "three_or_more",
       "3회 이상",
       "3 times or more",
-      "3 kali atau lebih"
+      "3 kali atau lebih",
+      "3次及以上",
+      "Từ 3 lần trở lên"
     ]
   ],
   "signupConsentVersion": "topiq_signup_privacy_v1",

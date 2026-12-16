@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import useRouter from "@/lib/use-navigation-router";
 import { useApp } from "@/app/providers";
 import { pbtRequest, PbtError, type Attempt, type FeedbackState } from "@/lib/exam/pbt-api";
 import { emptySurvey, surveyCopy, surveyErrors } from "@/lib/learner-survey";
 import { examCopy, pbtErrorMessage } from "@/lib/exam/pbt-content";
+import { localizedPath } from "@/lib/locale-path";
 import type { ExamFormat } from "@/lib/exam/exam-content";
 import SiteHeader from "../SiteHeader";
 import LearnerSurveyForm from "../LearnerSurveyForm";
@@ -32,7 +33,7 @@ export default function ExamFeedback({ id, examFormat }: { id: string; examForma
   const [now, setNow] = useState(0);
   const submitting = useRef(false);
   const form = useRef<HTMLFormElement>(null);
-  const base = `/${examFormat}/attempts/${id}`;
+  const attemptPath = useEffectEvent(() => localizedPath(`/${examFormat}/attempts/${id}`, language));
 
   useEffect(() => {
     if (status === "loading") return;
@@ -40,12 +41,12 @@ export default function ExamFeedback({ id, examFormat }: { id: string; examForma
     setAttempt(null); setError(null);
     void pbtRequest<Attempt>(`attempts/${id}/`, "GET", undefined, examFormat).then(data => {
       if (!active) return;
-      if (data.status !== "submitted") { router.replace(base); return; }
-      if (!data.guestAttempt) { router.replace(`${base}/result`); return; }
+      if (data.status !== "submitted") { router.replace(attemptPath()); return; }
+      if (!data.guestAttempt) { router.replace(`${attemptPath()}/result`); return; }
       setAttempt(data); setFeedback(data.feedback || { completed: false }); setRating(data.feedback?.rating || 0);
     }).catch(cause => { if (active) setError(cause); });
     return () => { active = false; };
-  }, [id, examFormat, base, status, user?.id, revision, router]);
+  }, [id, examFormat, status, user?.id, revision, router]);
   const retryAt = Math.max(waitUntil, feedback.retryAt ? Date.parse(feedback.retryAt) : 0);
   useEffect(() => {
     setNow(Date.now());
@@ -95,7 +96,7 @@ export default function ExamFeedback({ id, examFormat }: { id: string; examForma
     : code === "result_email_rate_limited" ? t.limited : ["invalid_survey", "survey_required", "validation_error"].includes(code) ? t.invalid : pbtErrorMessage(error, p);
   const accepted = feedback.emailStatus === "accepted" && !editing;
   return <><SiteHeader /><main className="exam-feedback-main" id="main-content" tabIndex={-1}>
-    <Link className="text-link" href={`/${examFormat}`}><ArrowLeft size={14} aria-hidden="true" /> {t.back}</Link>
+    <Link className="text-link" href={localizedPath(`/${examFormat}`, language)}><ArrowLeft size={14} aria-hidden="true" /> {t.back}</Link>
     {!attempt ? <div className="exam-feedback-card">{error ? <><p role="alert">{message}</p><p>{t.sessionHelp}</p><button className="button button-primary" onClick={() => setRevision(n => n + 1)}>{p.retry}</button></> : <p role="status">{p.loading}</p>}</div>
       : accepted ? <section className="exam-feedback-card exam-feedback-receipt" aria-live="polite">
         <h1>{t.sentTitle}</h1><p>{t.sent}</p><strong className="exam-masked-email">{feedback.maskedEmail}</strong>

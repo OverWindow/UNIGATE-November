@@ -3,14 +3,15 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from config.topiq_languages import LANGUAGES
+
 
 class Evaluation(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT)
     set_id = models.UUIDField()
     type_slot = models.PositiveSmallIntegerField()
-    feedback_language = models.CharField(max_length=2, default="ko",
-        choices=[("ko", "한국어"), ("en", "English"), ("id", "Bahasa Indonesia")])
+    feedback_language = models.CharField(max_length=2, default="ko", choices=LANGUAGES)
     submission_hash = models.CharField(max_length=64)
     question_snapshot = models.JSONField()
     answer = models.JSONField()

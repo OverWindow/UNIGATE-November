@@ -194,7 +194,7 @@ export default function CreditPurchase({ userId, returnId, cancelled, onFulfille
           });
         }
         // Stripe's shared return URL has no locale prefix.
-        if (isPlan) setLanguage(language);
+        setLanguage(language);
         onCheckout?.();
         window.location.assign(order.checkoutUrl);
         setNotice(null);

@@ -1,7 +1,10 @@
-import type { Metadata } from "next";
+import { evaluationContent } from "@/lib/writing/writing-evaluation-content";
+import { requestLanguage } from "@/lib/seo";
 import WritingHistory from "@/components/writing/WritingHistory";
 
-export const metadata: Metadata = { title: "내 쓰기 평가 | TOPIQ" };
+export async function generateMetadata() {
+  return { title: `${evaluationContent[await requestLanguage()].history} | TOPIQ` };
+}
 
 export default function HistoryPage() {
   return <WritingHistory />;

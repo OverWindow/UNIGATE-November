@@ -113,6 +113,74 @@ const copy = {
       ], link: { href: privacyPortal, label: "Portal Privasi Korea" } },
     ],
   },
+  zh: {
+    intro: "本政策说明您在 TOPIQ 创建账号、参加模拟考试、使用 AI 写作导师或积分时，我们会使用哪些信息。",
+    sections: [
+      { title: "注册与登录", paragraphs: [
+        "TOPIQ 使用邮箱地址和昵称创建账号并验证身份。如果您使用密码注册，我们会以哈希值的形式存储密码。如果您使用 Google 登录，我们会接收 Google 已验证的邮箱地址和账号标识符，并将其与您的 TOPIQ 账号关联。",
+        "我们通过 Brevo 发送验证邮件，并向其提供收件人地址及包含验证链接的邮件内容。验证链接在 15 分钟内有效。",
+      ] },
+      { title: "学习问卷与模拟考试", paragraphs: [
+        "在注册问卷中，经您同意，我们会将国籍、出生年份、参加 TOPIK 的目的、韩语学习时长、考试经历、当前等级和目标等级与账号关联。我们会分析学习者背景和问卷回答，并记录您同意的时间及同意声明的版本。",
+        "参加 PBT 和 IBT 模拟考试时，我们会记录您参加的考试、答案、考试时间和分数，以显示成绩及历史记录。此前以访客身份参加的考试记录与当时的浏览器会话关联。您提交考后问卷时，经您同意，我们会处理您的邮箱地址、星级评分和学习问卷回答。发送成绩邮件时，我们会向 Brevo 提供收件人地址、考试名称和成绩链接。",
+      ] },
+      { title: "AI 写作评估", paragraphs: [
+        "当您请求评估时，我们会将提交的答案和评估结果保存在账号的写作记录中。我们会向外部 AI 服务传送评估所需的试题、答案、评估指南、反馈语言及请求标识符。如果您在答案中填写姓名或联系方式，这些信息也会一并传送。",
+      ] },
+      { title: "内部统计与产品改进", paragraphs: [
+        "TOPIQ 在收集目的和您同意的范围内，使用问卷回答及提交的答案进行内部统计并改进学习功能。运营方可查看学习记录和付款记录。问卷回答和答案不会用于广告或营销，也不会提供给学校或合作伙伴。",
+      ] },
+      { title: "积分与付款", paragraphs: [
+        "为计算余额并供您查看付款记录，TOPIQ 会记录积分的发放、冻结及使用情况，购买金额和币种，订阅和付款状态，以及 Stripe 的客户、付款、订阅和账单标识符。购买时，您在 Stripe 付款页面输入付款方式信息。",
+      ] },
+      { title: "Cookie 与浏览器存储", paragraphs: [
+        "TOPIQ 使用会话 Cookie 维持登录状态并识别既有的访客考试记录，同时使用安全 Cookie 防止请求伪造。您选择的语言会保存在浏览器中，听力播放状态等部分进度信息会保存在当前标签页中。打开页面时会加载 Google 标签脚本，访问时的 IP 地址等请求信息可能会在此过程中传送给 Google。",
+        "您可以在浏览器设置中阻止 Cookie 或删除网站数据。删除数据后，您可能难以访问访客考试记录。阻止必要的 Cookie 会导致登录等部分功能受限。",
+      ] },
+      { title: "保存期限与销毁", paragraphs: [
+        "会员账号和注册问卷、模拟考试答案和分数及考后问卷、AI 写作答案及评估结果原则上保存至会员注销账号为止。访客考试记录及用于发送成绩的邮箱地址需要另行确定保存期限，目前正在确认中。",
+        "处理目的已实现或保存期限已届满的个人信息将予以销毁，但相关法律法规要求保留的除外。验证链接和成绩链接的有效期与服务器上记录的保存期限相互独立。",
+        "对于适用韩国电子商务相关法律法规的交易，合同及撤回购买记录、付款及服务提供记录的法定保存期限均为 5 年，消费者投诉及争议处理记录的法定保存期限为 3 年。",
+      ], link: { href: retentionLaw, label: "韩国《电子商务法施行令》第 6 条（韩文）" } },
+      { title: "用户权利与咨询", paragraphs: [
+        "用户或其法定代理人可通过上方咨询邮箱请求查阅、更正或删除个人信息，暂停处理、撤回同意或注销账号。运营方将通过邮件核实身份后处理请求。有关外部咨询或争议调解的流程，请查阅个人信息门户网站。",
+      ], link: { href: privacyPortal, label: "个人信息门户网站" } },
+    ],
+  },
+  vi: {
+    intro: "Chính sách này giải thích những thông tin được sử dụng khi bạn tạo tài khoản, thi thử, sử dụng Gia sư viết AI hoặc dùng điểm trên TOPIQ.",
+    sections: [
+      { title: "Đăng ký và đăng nhập", paragraphs: [
+        "TOPIQ sử dụng địa chỉ email và biệt danh để tạo tài khoản và xác minh danh tính. Nếu bạn đăng ký bằng mật khẩu, chúng tôi lưu mật khẩu dưới dạng giá trị băm. Nếu bạn đăng nhập bằng Google, chúng tôi nhận địa chỉ email đã được Google xác minh cùng mã định danh tài khoản và liên kết các thông tin này với tài khoản TOPIQ của bạn.",
+        "Chúng tôi gửi email xác minh qua Brevo. Brevo nhận địa chỉ người nhận và nội dung email chứa liên kết xác minh. Liên kết có hiệu lực trong 15 phút.",
+      ] },
+      { title: "Khảo sát học tập và thi thử", paragraphs: [
+        "Khi bạn đồng ý trong khảo sát đăng ký, chúng tôi liên kết quốc tịch, năm sinh, mục đích thi TOPIK, thời gian học tiếng Hàn, kinh nghiệm dự thi, cấp độ hiện tại và cấp độ mục tiêu với tài khoản của bạn. Chúng tôi phân tích thông tin nền của người học và câu trả lời khảo sát, đồng thời ghi lại thời điểm bạn đồng ý và phiên bản nội dung đã được bạn chấp thuận.",
+        "Đối với bài thi thử PBT và IBT, chúng tôi ghi lại bài thi bạn đã làm, câu trả lời, thời điểm dự thi và điểm số để hiển thị kết quả và lịch sử thi. Lịch sử thi trước đây khi bạn chưa có tài khoản được liên kết với phiên trình duyệt lúc đó. Khi bạn gửi khảo sát sau khi thi và đồng ý cho phép xử lý, chúng tôi xử lý địa chỉ email, số sao đánh giá và câu trả lời khảo sát học tập. Khi gửi email kết quả, chúng tôi cung cấp cho Brevo địa chỉ người nhận, tên bài thi và liên kết xem kết quả.",
+      ] },
+      { title: "Chấm bài viết bằng AI", paragraphs: [
+        "Khi bạn yêu cầu chấm bài, chúng tôi lưu bài đã nộp và kết quả chấm trong lịch sử luyện viết của tài khoản. Chúng tôi gửi cho dịch vụ AI bên ngoài đề bài, bài làm, hướng dẫn chấm, ngôn ngữ phản hồi và mã định danh yêu cầu cần thiết cho việc chấm bài. Nếu bạn ghi tên hoặc thông tin liên hệ trong bài làm, các thông tin này cũng sẽ được gửi đi.",
+      ] },
+      { title: "Thống kê nội bộ và cải tiến sản phẩm", paragraphs: [
+        "TOPIQ sử dụng câu trả lời khảo sát và bài làm đã nộp để thống kê nội bộ và cải tiến các tính năng học tập trong phạm vi mục đích thu thập và sự đồng ý của bạn. Đơn vị vận hành có thể xem lịch sử học tập và thanh toán. Chúng tôi không sử dụng câu trả lời khảo sát hay bài làm cho quảng cáo, tiếp thị và không cung cấp cho trường học hoặc đối tác.",
+      ] },
+      { title: "Điểm và thanh toán", paragraphs: [
+        "Để tính số dư và cho phép tra cứu lịch sử thanh toán, TOPIQ ghi lại lịch sử cấp, tạm giữ và sử dụng điểm, số tiền và loại tiền tệ của giao dịch, trạng thái đăng ký và thanh toán, cùng mã định danh khách hàng, giao dịch thanh toán, đăng ký và hóa đơn trên Stripe. Khi mua hàng, bạn nhập thông tin về phương thức thanh toán trên trang thanh toán của Stripe.",
+      ] },
+      { title: "Cookie và bộ nhớ trình duyệt", paragraphs: [
+        "TOPIQ dùng cookie phiên để duy trì trạng thái đăng nhập và nhận diện lịch sử thi trước đây của khách, cùng cookie bảo mật để ngăn chặn yêu cầu giả mạo. Ngôn ngữ bạn chọn được lưu trong trình duyệt. Một số thông tin tiến độ như trạng thái phát bài nghe được lưu trong thẻ hiện tại. Khi mở trang, trình duyệt tải tập lệnh thẻ Google. Trong quá trình này, thông tin yêu cầu như địa chỉ IP truy cập có thể được gửi đến Google.",
+        "Bạn có thể chặn cookie hoặc xóa dữ liệu trang web trong cài đặt trình duyệt. Sau khi xóa, bạn có thể gặp khó khăn khi truy cập lịch sử thi với tư cách khách. Nếu chặn cookie thiết yếu, một số tính năng như đăng nhập sẽ bị hạn chế.",
+      ] },
+      { title: "Thời hạn lưu giữ và tiêu hủy", paragraphs: [
+        "Theo nguyên tắc lưu giữ, tài khoản và khảo sát đăng ký của thành viên, bài làm, điểm số và khảo sát sau khi thi thử, bài viết và kết quả chấm bằng AI được lưu đến khi thành viên đóng tài khoản. Lịch sử thi của khách và địa chỉ email dùng để gửi kết quả cần có thời hạn lưu giữ riêng. Chúng tôi đang xác định các thời hạn này.",
+        "Dữ liệu cá nhân sẽ được tiêu hủy khi đã đạt mục đích xử lý hoặc hết thời hạn lưu giữ, trừ trường hợp pháp luật liên quan yêu cầu tiếp tục lưu trữ. Thời hạn hiệu lực của liên kết xác minh và liên kết kết quả độc lập với thời hạn lưu giữ hồ sơ trên máy chủ.",
+        "Đối với các giao dịch thuộc phạm vi điều chỉnh của pháp luật Hàn Quốc về thương mại điện tử, thời hạn lưu giữ theo luật định là 5 năm cho hồ sơ hợp đồng và hủy giao dịch, 5 năm cho hồ sơ thanh toán và cung cấp dịch vụ, và 3 năm cho hồ sơ xử lý khiếu nại và tranh chấp của người tiêu dùng.",
+      ], link: { href: retentionLaw, label: "Điều 6 Nghị định thi hành Luật Thương mại điện tử Hàn Quốc (tiếng Hàn)" } },
+      { title: "Quyền của người dùng và thông tin liên hệ", paragraphs: [
+        "Người dùng hoặc người đại diện theo pháp luật có thể gửi yêu cầu qua địa chỉ email liên hệ ở trên để xem, chỉnh sửa, xóa dữ liệu cá nhân, tạm dừng xử lý, rút lại sự đồng ý hoặc đóng tài khoản. Đơn vị vận hành xử lý yêu cầu sau khi xác minh danh tính qua email. Bạn có thể xem thủ tục tư vấn bên ngoài hoặc hòa giải tranh chấp tại Cổng thông tin về quyền riêng tư.",
+      ], link: { href: privacyPortal, label: "Cổng thông tin về quyền riêng tư" } },
+    ],
+  },
 };
 
 export default function PrivacyPage() {

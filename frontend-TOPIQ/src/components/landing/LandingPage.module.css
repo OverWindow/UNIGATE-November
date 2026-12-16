@@ -1,7 +1,7 @@
 .page {
   color: #111827;
   font-family: "TOPIQ Landing", Pretendard, ui-sans-serif, system-ui, sans-serif;
-  word-break: keep-all;
+  word-break: var(--ui-word-break, keep-all);
   overflow-wrap: break-word;
 }
 

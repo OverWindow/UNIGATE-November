@@ -37,6 +37,9 @@ def model_result(request, **kwargs):
 
 class ContractTests(SimpleTestCase):
     def test_feedback_languages_preserve_scoring_inputs_and_korean_corrections(self):
+        self.assertEqual(set(FEEDBACK_LANGUAGES), {"ko", "en", "id", "zh", "vi"})
+        self.assertIn("Simplified Chinese", FEEDBACK_LANGUAGES["zh"])
+        self.assertIn("Vietnamese", FEEDBACK_LANGUAGES["vi"])
         for slot in (51, 52, 53, 54):
             inputs = fixture(slot, "input")
             default = build_request(**inputs)
@@ -54,30 +57,33 @@ class ContractTests(SimpleTestCase):
                         self.assertEqual(request.payload[field], default.payload[field])
                     response = model_result(request)[0]
                     response["summary"] = {"ko": "요청이 명확합니다.", "en": "The request is clear.",
-                                           "id": "Permintaan sudah jelas."}[language]
+                                           "id": "Permintaan sudah jelas.", "zh": "请求很明确。",
+                                           "vi": "Yêu cầu rõ ràng."}[language]
                     response["corrections"] = [{"original": next(text for text in inputs["answer"].values() if text.strip()),
                                                 "suggestion": "수정 문장입니다.", "reason": response["summary"]}]
                     result = validate_response(response, request)
                     self.assertEqual(result.corrections[0].suggestion, "수정 문장입니다.")
                     self.assertEqual(result.corrections[0].original, response["corrections"][0]["original"])
-            self.assertEqual(len(request_ids), 3)
+            self.assertEqual(len(request_ids), len(FEEDBACK_LANGUAGES))
 
     def test_invalid_feedback_language_is_rejected(self):
-        for language in (None, "", "fr", "en-US", [], {}, True):
+        for language in (None, "", "fr", "en-US", "zh-Hans", [], {}, True):
             with self.subTest(language=language), self.assertRaises(ValueError):
                 build_request(**fixture(51, "input"), feedback_language=language)
 
     def test_empty_feedback_is_localized_for_every_slot(self):
         for slot in (51, 52, 53, 54):
             answer = {"a": " \n", "b": "\t"} if slot < 53 else {"text": " \n"}
-            for language, reason in (("ko", "미응답"), ("en", "No answer"), ("id", "Tidak ada jawaban")):
+            for language, reason in (("ko", "미응답"), ("en", "No answer"), ("id", "Tidak ada jawaban"),
+                                     ("zh", "未作答"), ("vi", "Chưa trả lời")):
                 with self.subTest(slot=slot, language=language):
                     request = build_request(**(fixture(slot, "input") | {"answer": answer}), feedback_language=language)
                     result = validate_response(empty_response(request), request)
                     self.assertEqual(result.total, 0)
                     self.assertTrue(all(score.rationale == reason for score in result.scores.values()))
                     self.assertTrue(all(check.reason == reason and check.status == "미충족" for check in result.task_checks))
-                    self.assertIn({"ko": "작성된 답안", "en": "No answer", "id": "Tidak ada jawaban"}[language], result.summary)
+                    self.assertIn({"ko": "작성된 답안", "en": "No answer", "id": "Tidak ada jawaban",
+                                   "zh": "未提交答案", "vi": "chưa nộp câu trả lời"}[language], result.summary)
 
     def test_answer_length_limits_for_each_question(self):
         for slot in (51, 52, 53, 54):
@@ -168,7 +174,7 @@ class EvaluationTests(TransactionTestCase):
         )
 
     def test_feedback_language_is_sent_saved_and_returned_without_repeat_charges(self):
-        for language in ("ko", "en", "id"):
+        for language in FEEDBACK_LANGUAGES:
             with self.subTest(language=language):
                 payload = self.payload(feedbackLanguage=language)
                 response = self.post(payload)
@@ -181,7 +187,7 @@ class EvaluationTests(TransactionTestCase):
                 self.assertEqual(detail["feedbackLanguage"], language)
                 history = self.client.get("/api/writing/evaluations/").json()["evaluations"]
                 self.assertEqual(next(row for row in history if row["id"] == payload["id"])["feedbackLanguage"], language)
-        self.assertEqual(self.provider.call_count, 3)
+        self.assertEqual(self.provider.call_count, len(FEEDBACK_LANGUAGES))
         self.assertEqual(CreditTransaction.objects.filter(kind="capture").count(), 0)
         self.assertEqual(CreditAccount.objects.get(user=self.user).balance, 10)
 
@@ -192,7 +198,7 @@ class EvaluationTests(TransactionTestCase):
         entry = Evaluation.objects.get(pk=payload["id"])
         self.assertEqual(entry.submission_hash, digest({"set": str(self.set_id), "slot": 51, "answer": entry.answer}))
         self.assertEqual(self.post(payload | {"feedbackLanguage": "ko"}).status_code, 200)
-        for language in ("en", "id"):
+        for language in ("en", "id", "zh", "vi"):
             response = self.post(payload | {"feedbackLanguage": language})
             self.assertEqual(response.status_code, 409)
             self.assertEqual(response.json()["error"], "request_conflict")
@@ -200,7 +206,7 @@ class EvaluationTests(TransactionTestCase):
         self.assertEqual(CreditTransaction.objects.filter(kind="capture").count(), 0)
 
     def test_invalid_feedback_languages_do_not_reserve_credits_or_call_provider(self):
-        for language in (None, "", "fr", "en-US", [], {}, True, 1):
+        for language in (None, "", "fr", "en-US", "zh-Hans", [], {}, True, 1):
             with self.subTest(language=language):
                 response = self.post(self.payload(feedbackLanguage=language))
                 self.assertEqual(response.status_code, 400)
@@ -211,7 +217,9 @@ class EvaluationTests(TransactionTestCase):
 
     def test_empty_answers_keep_selected_language_without_a_model_call(self):
         for language, summary in (("en", "No answer was submitted, so the score is 0."),
-                                  ("id", "Tidak ada jawaban yang dikirim, sehingga nilainya 0.")):
+                                  ("id", "Tidak ada jawaban yang dikirim, sehingga nilainya 0."),
+                                  ("zh", "未提交答案，得分为0分。"),
+                                  ("vi", "Bạn chưa nộp câu trả lời nên được 0 điểm.")):
             response = self.post(self.payload(answer={"a": "", "b": ""}, feedbackLanguage=language))
             self.assertEqual(response.json()["feedbackLanguage"], language)
             self.assertEqual(response.json()["result"]["summary"], summary)

@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
+import { languageTag } from "@/lib/locale-path";
 import { useId, useState } from "react";
 import { useApp } from "@/app/providers";
 import type { Evaluation } from "@/lib/writing/writing-api";
@@ -14,6 +15,7 @@ export default function WritingResult({ entry, correctionId, activeCorrection, c
 }) {
   const { language } = useApp();
   const t = evaluationContent[language];
+  const lang = languageTag(language);
   const result = entry.result;
   const feedbackLanguage = entry.feedbackLanguage ?? "ko";
   const prefix = useId();
@@ -28,10 +30,10 @@ export default function WritingResult({ entry, correctionId, activeCorrection, c
   const shortLabels = t.shortScoreLabels;
   return <section className="writing-evaluation-result" aria-label={t.result}>
     {entry.status === "failed" && <p className="writing-result-status" role="status">{t.failed}</p>}
-    {result && <div lang={feedbackLanguage}>
+    {result && <div lang={languageTag(feedbackLanguage)}>
       <p className="writing-result-summary">{result.summary}</p>
       <div className="writing-score-details">
-        <div className="writing-scores" lang={language}>{scores.map(([key, score]) => <button type="button" key={key}
+        <div className="writing-scores" lang={lang}>{scores.map(([key, score]) => <button type="button" key={key}
           id={`${prefix}-score-${key}`} aria-expanded={activeCriterion === key} aria-controls={`${prefix}-feedback-${key}`}
           aria-label={`${labels[key]} ${score.score} / ${scoreLimits?.[key] ?? "—"} ${t.points}`}
           onClick={() => setActiveCriterion(previous => previous === key ? null : key)}>
@@ -43,25 +45,25 @@ export default function WritingResult({ entry, correctionId, activeCorrection, c
         {scores.map(([key, score]) => <div key={key} id={`${prefix}-feedback-${key}`}
           className="writing-reveal" data-open={activeCriterion === key} aria-hidden={activeCriterion !== key} inert={activeCriterion !== key}
           role="region" aria-labelledby={`${prefix}-score-${key}`}>
-          <div><section className="writing-score-rationales"><h4 lang={language}>{labels[key]}</h4><p>{score.rationale}</p>
+          <div><section className="writing-score-rationales"><h4 lang={lang}>{labels[key]}</h4><p>{score.rationale}</p>
             {score.quotes.map((quote, index) => <blockquote lang="ko" key={index}>{quote}</blockquote>)}
           </section></div>
         </div>)}
       </div>
       {result.task_checks.length > 0 && <section className="writing-result-disclosure">
-        <h3 className="writing-tasks-title" lang={language}>{t.tasks}<span className="writing-disclosure-count">{result.task_checks.length}</span></h3>
+        <h3 className="writing-tasks-title" lang={lang}>{t.tasks}<span className="writing-disclosure-count">{result.task_checks.length}</span></h3>
         <ul className="writing-task-list">{result.task_checks.map((check, index) => <li key={check.requirement_id}>
-          <div className="writing-task-heading"><span className="writing-task-status" lang={language} data-status={check.status}>{t.taskStatuses[check.status] ?? check.status}</span>
-            <span lang={/^(requirement|note):/.test(check.requirement_id) ? "ko" : language}>{writingTaskLabel(check.requirement_id, entry.question, language) ?? `${t.tasks} ${index + 1}`}</span></div>
+          <div className="writing-task-heading"><span className="writing-task-status" lang={lang} data-status={check.status}>{t.taskStatuses[check.status] ?? check.status}</span>
+            <span lang={/^(requirement|note):/.test(check.requirement_id) ? "ko" : lang}>{writingTaskLabel(check.requirement_id, entry.question, language) ?? `${t.tasks} ${index + 1}`}</span></div>
           {check.status !== "충족" && <details className="writing-task-details">
-            <summary lang={language}>{t.details}<ChevronDown size={13} aria-hidden="true" /></summary>
+            <summary lang={lang}>{t.details}<ChevronDown size={13} aria-hidden="true" /></summary>
             <div className="writing-task-reason"><p>{check.reason}</p>
               {check.quotes.map((quote, quoteIndex) => <blockquote lang="ko" key={quoteIndex}>{quote}</blockquote>)}</div>
           </details>}
         </li>)}</ul>
       </section>}
       {result.corrections.length > 0 && <section className="writing-corrections">
-        <h3><button type="button" className="writing-disclosure-trigger" lang={language} id={`${correctionId}-heading`}
+        <h3><button type="button" className="writing-disclosure-trigger" lang={lang} id={`${correctionId}-heading`}
           aria-expanded={correctionsOpen} aria-controls={`${correctionId}-panel`} onClick={onToggleCorrections}>
           <span>{t.corrections}<span className="writing-disclosure-count">{result.corrections.length}</span></span><ChevronDown size={15} aria-hidden="true" />
         </button></h3>
@@ -75,7 +77,7 @@ export default function WritingResult({ entry, correctionId, activeCorrection, c
           </li>)}</ol></div>
         </div>
       </section>}
-      {reviewReasons.length > 0 && <><h3 lang={language}>{t.review}</h3><ul>{reviewReasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul></>}
+      {reviewReasons.length > 0 && <><h3 lang={lang}>{t.review}</h3><ul>{reviewReasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul></>}
     </div>}
   </section>;
 }

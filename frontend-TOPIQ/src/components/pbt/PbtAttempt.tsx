@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Grid3x3, X } from "lucide-react";
 import useRouter from "@/lib/use-navigation-router";
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import { useApp } from "@/app/providers";
 import { answerText, isAnswered, clockText, pbtRequest, PbtError, remainingSeconds, questionGroup, saveQuestionAnswer, submitOnPageExit, type Answer, type Attempt } from "@/lib/exam/pbt-api";
 import { guardTimedExit } from "@/lib/exam/timed-exit";
 import { observeExamStats, trackEvent } from "@/lib/analytics";
 import { closeWithMotion } from "@/lib/modal-motion";
+import { localizedPath } from "@/lib/locale-path";
 import type { ExamFormat } from "@/lib/exam/exam-content";
 import { examCopy, pbtErrorMessage } from "@/lib/exam/pbt-content";
 import SiteHeader from "../SiteHeader";
@@ -27,8 +28,10 @@ function isDialogBackdrop(event: MouseEvent<HTMLDialogElement>) {
 }
 
 export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: { id: string; review?: boolean; examFormat?: ExamFormat }) {
-  const basePath = `/${examFormat}`;
   const { language, user, status, refreshSession } = useApp();
+  const basePath = localizedPath(`/${examFormat}`, language);
+  // A language switch must not re-enter the test or tear down the timed exit guard.
+  const currentBasePath = useEffectEvent(() => basePath);
   // An edited demo deadline must not restart the current attempt.
   const access = user?.isDemo ? "demo" : user?.plusEndsAt;
   const t = examCopy(language, examFormat);
@@ -106,7 +109,7 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
       : pbtRequest<Attempt>(`attempts/${id}/enter/`, "POST", { sessionToken: pageSession.current }, examFormat);
     void request.then(data => {
       if (!active) return;
-      if (!review && data.status === "submitted") { router.replace(`${basePath}/attempts/${id}/result`); return; }
+      if (!review && data.status === "submitted") { router.replace(`${currentBasePath()}/attempts/${id}/result`); return; }
       attemptActive.current = !review && data.status === "in_progress";
       timedSessionActive.current = attemptActive.current && data.mode === "timed";
       receivedAt.current = performance.now();
@@ -118,12 +121,12 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
     }).catch(cause => {
       if (!active || handleAccessError(cause)) return;
       if (review && cause instanceof PbtError && cause.code === "result_email_required") {
-        router.replace(`${basePath}/attempts/${id}/feedback`); return;
+        router.replace(`${currentBasePath()}/attempts/${id}/feedback`); return;
       }
       setError(cause);
     });
     return () => { active = false; };
-  }, [id, review, revision, status, user?.id, access, router, basePath, examFormat, handleAccessError]);
+  }, [id, review, revision, status, user?.id, access, router, examFormat, handleAccessError]);
 
   useEffect(() => {
     if (!reviewRef.current || !attempt || statsTrackedFor.current === attempt.id) return;
@@ -141,7 +144,7 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
   useEffect(() => {
     if (!inProgress) return;
     return guardTimedExit({
-      id: `${examFormat}:${id}`, fallback: basePath, isActive: () => attemptActive.current, requestExit,
+      id: `${examFormat}:${id}`, fallback: currentBasePath(), isActive: () => attemptActive.current, requestExit,
       pageExit: () => {
         if (!timedSessionActive.current) return;
         attemptActive.current = false;
@@ -151,7 +154,7 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
       },
       restore: () => { setAttempt(null); setRevision(n => n + 1); },
     });
-  }, [inProgress, id, examFormat, basePath, requestExit]);
+  }, [inProgress, id, examFormat, requestExit]);
 
   useEffect(() => {
     if (!attempt || review || isListening) return;
@@ -330,7 +333,7 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
       {(review || !attempt) && <div className={review ? undefined : "pbt-exam-width pbt-exam-loading"}>
         <Link className="text-link pbt-back" href={basePath}><ArrowLeft size={14} aria-hidden="true" /> {t.back}</Link>
         {error ? <div className="pbt-alert" role="alert">{pbtErrorMessage(error, t)} {error instanceof PbtError && error.code === "plus_required"
-          ? <Link href="/plans">{t.viewPlus}</Link> : <button onClick={retry}>{t.retry}</button>}</div> : !attempt && <p role="status">{t.loading}</p>}
+          ? <Link href={localizedPath("/plans", language)}>{t.viewPlus}</Link> : <button onClick={retry}>{t.retry}</button>}</div> : !attempt && <p role="status">{t.loading}</p>}
       </div>}
       {attempt && <>
         {review ? <section className="pbt-result-summary">

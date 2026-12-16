@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import styles from "./LandingPage.module.css";
 
-export default function LandingCharacter() {
+export default function LandingCharacter({ label }: { label: string }) {
   const tilt = useRef<HTMLDivElement>(null);
   const face = useRef<SVGGElement>(null);
 
@@ -37,7 +37,7 @@ export default function LandingCharacter() {
     };
   }, []);
 
-  return <div className={styles.characterStage} role="img" aria-label="마우스 움직임에 반응하는 졸업 모자 캐릭터">
+  return <div className={styles.characterStage} role="img" aria-label={label}>
     <div className={`${styles.orbital} ${styles.orbitalOne}`} /><div className={`${styles.orbital} ${styles.orbitalTwo}`} />
     <div className={styles.orbitDot} /><div className={styles.characterShadow} />
     <div className={styles.characterFloat}><div className={styles.characterTilt} ref={tilt}><svg className={styles.character} viewBox="0 0 420 420" fill="none" aria-hidden="true">

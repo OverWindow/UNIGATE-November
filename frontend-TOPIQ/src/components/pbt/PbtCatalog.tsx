@@ -21,7 +21,6 @@ export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFo
   const loginLabel = writingContent[language].loginToOpen;
   const plusDialog = useRef<HTMLDialogElement>(null);
   const returnTarget = useRef("");
-  const locale = language === "ko" ? "ko-KR" : language === "id" ? "id-ID" : "en-US";
   const router = useRouter();
   const [section, setSection] = useState<Section>("reading");
   const [mode, setMode] = useState<Mode>("practice");
@@ -102,7 +101,7 @@ export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFo
         {sectionExams.map(exam => {
           const progress = exam.myProgress?.[mode];
           const result = progress?.latestResult;
-          const resultLabel = result ? `${t.latestScore} · ${t[mode]}: ${result.score} / ${result.maxScore} · ${t.submittedOn}: ${new Date(result.submittedAt).toLocaleDateString(locale)} · ${t.result}` : "";
+          const resultLabel = result ? `${t.latestScore} · ${t[mode]}: ${result.score} / ${result.maxScore} · ${t.submittedOn}: ${new Date(result.submittedAt).toLocaleDateString(language)} · ${t.result}` : "";
           return <article className="pbt-exam-card catalog-card" id={`exam-${exam.id}`} tabIndex={-1} key={exam.id}>
             <div className="pbt-card-top">
               <span className="catalog-set-number">{String(exam.round).padStart(2, "0")}</span>
@@ -111,7 +110,7 @@ export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFo
               </Link> : exam.freeAvailable && <span className="pbt-badge pbt-badge-free">Free</span>}
             </div>
             <h2>{language === "ko" ? `${t[exam.section]} 모의고사 ${exam.round}회` : <>{t[exam.section]} · {t.round} {exam.round}</>}</h2>
-            {!user ? <Link className="pbt-login-action" href={`/login?next=${encodeURIComponent(`${basePath}?section=${section}&mode=${mode}#exam-${exam.id}`)}`}>
+            {!user ? <Link className="pbt-login-action" href={`${localizedPath("/login", language)}?next=${encodeURIComponent(`${basePath}?section=${section}&mode=${mode}#exam-${exam.id}`)}`}>
               <Lock size={16} aria-hidden="true" />{loginLabel}<ArrowRight size={17} aria-hidden="true" />
             </Link> : <button type="button" className="pbt-start-action" disabled={!!starting}
               aria-haspopup={exam.accessible ? undefined : "dialog"}

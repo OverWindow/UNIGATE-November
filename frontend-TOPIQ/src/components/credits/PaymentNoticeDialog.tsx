@@ -29,6 +29,22 @@ const copy = {
     back: "Kembali",
     continue: "Lanjutkan",
   },
+  zh: {
+    title: "付款须知",
+    recommendation: "请尽量使用在韩国境外发行的银行卡。",
+    details: "查看详情",
+    explanation: "TOPIQ 通过 Stripe 处理付款。使用韩国发行的银行卡付款时，如果适用动态货币转换（DCC）并以韩元结算，可能会额外收取约为付款金额 3% 至 8% 的手续费。",
+    back: "返回",
+    continue: "继续",
+  },
+  vi: {
+    title: "Lưu ý khi thanh toán",
+    recommendation: "Nếu có thể, hãy dùng thẻ phát hành ngoài Hàn Quốc.",
+    details: "Xem chi tiết",
+    explanation: "TOPIQ xử lý thanh toán qua Stripe. Khi bạn dùng thẻ phát hành tại Hàn Quốc, nếu giao dịch áp dụng chuyển đổi tiền tệ động (DCC) sang won Hàn Quốc, bạn có thể phải trả thêm khoảng 3–8% giá trị giao dịch.",
+    back: "Quay lại",
+    continue: "Tiếp tục",
+  },
 };
 
 export function showPaymentNotice(dialog: HTMLDialogElement | null, flow: Flow) {

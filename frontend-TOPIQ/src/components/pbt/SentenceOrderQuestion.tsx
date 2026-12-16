@@ -67,7 +67,7 @@ export default function SentenceOrderQuestion({ question, disabled, review, onCh
   const reviewOrder = (values: (string | null)[], correct: boolean) => <ol className={`sentence-order-slots${correct ? " is-correct" : ""}`}>
     {values.map((id, index) => <li key={index} className={`sentence-order-card${!correct && id && !question.isCorrect ? " is-wrong" : ""}`}>
       <span className="sentence-order-number">{index + 1}</span>
-      <span>{id ? <><strong>({id})</strong> {textFor(id)}</> : common.noAnswer}</span>
+      <span lang={id ? "ko" : undefined}>{id ? <><strong>({id})</strong> {textFor(id)}</> : common.noAnswer}</span>
     </li>)}
   </ol>;
 
@@ -87,7 +87,7 @@ export default function SentenceOrderQuestion({ question, disabled, review, onCh
               onDragOver={event => dragOver(event, index)} onDragLeave={() => setOver(null)} onDrop={event => drop(event, index)}
               onClick={() => selectSlot(index)}>
               <span className="sentence-order-number">{index + 1}</span>
-              <span>{id ? <><strong>({id})</strong> {textFor(id)}</> : t.empty}</span>
+              <span lang={id ? "ko" : undefined}>{id ? <><strong>({id})</strong> {textFor(id)}</> : t.empty}</span>
             </button>
           </li>)}
         </ol>}
@@ -96,7 +96,7 @@ export default function SentenceOrderQuestion({ question, disabled, review, onCh
         : <section className={`sentence-order-bank${over === "bank" ? " is-over" : ""}`} aria-label={t.bank}
           onDragOver={event => dragOver(event, "bank")} onDragLeave={() => setOver(null)} onDrop={event => drop(event, null)}>
           <h3>{t.bank}</h3>
-          <div className="sentence-order-cards">{available.map(sentence => <button key={sentence.id}
+          <div className="sentence-order-cards" lang="ko">{available.map(sentence => <button key={sentence.id}
             ref={node => { bankButtons.current[sentence.id] = node; }} type="button"
             className={`sentence-order-card${selected === sentence.id ? " is-selected" : ""}${dragging === sentence.id ? " is-dragging" : ""}`}
             aria-disabled={disabled} aria-pressed={selected === sentence.id} aria-describedby={hintId}

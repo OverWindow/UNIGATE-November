@@ -25,6 +25,7 @@ const context = await import(contextUrl);
 const sharedImports = {
   "react": pathToFileURL(require.resolve("react")).href,
   "react/jsx-runtime": pathToFileURL(require.resolve("react/jsx-runtime")).href,
+  "@/lib/locale-path": new URL("../src/lib/locale-path.ts", import.meta.url).href,
   "@/lib/writing/writing-evaluation-content": await compile("../src/lib/writing/writing-evaluation-content.ts"),
 };
 const { default: WritingResult } = await import(await compile("../src/components/writing/WritingResult.tsx", {
@@ -54,16 +55,19 @@ function render(value) {
   }));
 }
 
-test("all three languages translate score and task labels while preserving Korean text", () => {
+test("all supported languages translate score and task labels while preserving Korean text", () => {
   for (const [language, score, status, practice] of [
     ["ko", "내용 및 수행 과제", "부분 충족", "직접 써 보기"],
     ["en", "Content and task fulfillment", "Partially met", "Try writing it"],
     ["id", "Isi dan pemenuhan tugas", "Sebagian terpenuhi", "Coba tulis sendiri"],
+    ["zh", "内容与任务完成度", "部分符合", "动手写一写"],
+    ["vi", "Nội dung và mức độ đáp ứng yêu cầu", "Đạt một phần", "Thử tự viết"],
   ]) {
     context.setLanguage(language);
     const html = render(entry(language));
-    assert.ok(html.includes(`<div lang="${language}"><p class="writing-result-summary">Saved feedback</p>`));
-    assert.ok(html.includes(`<h4 lang="${language}">${score}</h4>`));
+    const tag = language === "zh" ? "zh-Hans" : language;
+    assert.ok(html.includes(`<div lang="${tag}"><p class="writing-result-summary">Saved feedback</p>`));
+    assert.ok(html.includes(`<h4 lang="${tag}">${score}</h4>`));
     assert.ok(html.includes(`data-status="부분 충족">${status}</span>`));
     assert.ok(html.includes('<blockquote lang="ko">한국어 원문</blockquote>'));
     assert.ok(html.includes('<p lang="ko"><del>한국어 원문</del></p>'));
@@ -74,6 +78,10 @@ test("all three languages translate score and task labels while preserving Korea
 });
 
 test("changing the page language preserves saved feedback and legacy Korean language tags", () => {
+  context.setLanguage("vi");
+  const switched = render(entry("zh"));
+  assert.ok(switched.includes('<div lang="zh-Hans"><p class="writing-result-summary">Saved feedback</p>'));
+  assert.ok(switched.includes('<h4 lang="vi">Nội dung và mức độ đáp ứng yêu cầu</h4>'));
   context.setLanguage("id");
   const saved = entry("en");
   const original = structuredClone(saved);

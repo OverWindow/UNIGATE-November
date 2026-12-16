@@ -16,6 +16,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_GET, require_POST
 
+from config.topiq_languages import LANGUAGES
 from surveys.learner import CATALOG, validate_survey
 from surveys.models import SignupSurveyResponse
 
@@ -26,7 +27,7 @@ from .plans import current_plan_end
 from .credits import welcome
 from .rate_limits import RateLimitUnavailable, check_limit, clear_login_failures, login_rate_limit_lock, record_attempt, request_subject
 from .email_delivery import EmailDeliveryError, send_verification_email
-from .email_verification import LANGUAGES, make_verification_token, read_verification_token
+from .email_verification import make_verification_token, read_verification_token
 
 
 logger = logging.getLogger(__name__)

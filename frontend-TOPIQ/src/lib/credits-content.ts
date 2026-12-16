@@ -48,9 +48,40 @@ export const paymentHistoryContent = {
     },
     confirm: (amount: string, credits: string) => `Kembalikan dana penuh ${amount} dan tarik ${credits} kredit?`,
   },
+  zh: {
+    refundTitle: "单次积分充值退款", orders: "我的充值订单", loginForOrders: "登录查看我的订单",
+    policy: "如果某笔单次充值订单的积分尚未使用，您可以申请全额退款。如果已使用部分积分，请选择该订单的“联系客服”，咨询剩余付费积分的退款事宜。",
+    back: "返回积分页面", empty: "暂无单次充值订单。", refund: "全额退款", contact: "联系客服",
+    remaining: "剩余", held: "积分已冻结", processing: "退款处理中", refunded: "已全额退款", no_payment: "无付款金额",
+    confirming: "确认退款申请", error: "无法确认退款状态，请重新查看付款记录。",
+    failed: "退款未完成，请重试或联系客服。",
+    inquiry: {
+      email: "收件人邮箱", order: "订单号", copy: "复制", copied: "已复制", close: "关闭",
+      instructions: "请在您常用的邮箱（如 Gmail）中新建邮件，将下方邮箱地址粘贴到收件人栏，并在正文中写明订单号和咨询内容后发送。",
+      example: "如需退款，请附上订单号，并注明“我想申请退还此订单中剩余积分对应的款项”。",
+      manualCopy: "无法自动复制。请选中或长按邮箱地址或订单号，手动复制。",
+    },
+    confirm: (amount: string, credits: string) => `确认全额退还 ${amount} 并收回 ${credits} 积分吗？`,
+  },
+  vi: {
+    refundTitle: "Hoàn tiền cho lần nạp điểm lẻ", orders: "Đơn nạp điểm của tôi", loginForOrders: "Đăng nhập để xem đơn nạp điểm",
+    policy: "Bạn có thể được hoàn toàn bộ số tiền của một lần nạp lẻ nếu chưa dùng điểm nào từ đơn đó. Nếu đã dùng một phần, hãy chọn “Liên hệ hỗ trợ” trên đơn để hỏi về việc hoàn tiền cho số điểm đã mua còn lại.",
+    back: "Quay lại trang điểm", empty: "Chưa có giao dịch nạp điểm lẻ nào.", refund: "Hoàn tiền toàn bộ", contact: "Liên hệ hỗ trợ",
+    remaining: "Còn lại", held: "Điểm đang được tạm giữ", processing: "Đang xử lý hoàn tiền", refunded: "Đã hoàn tiền toàn bộ", no_payment: "Không phát sinh thanh toán",
+    confirming: "Kiểm tra yêu cầu hoàn tiền", error: "Không thể xác nhận trạng thái hoàn tiền. Vui lòng kiểm tra lại lịch sử thanh toán.",
+    failed: "Chưa hoàn tất việc hoàn tiền. Vui lòng thử lại hoặc liên hệ hỗ trợ thanh toán.",
+    inquiry: {
+      email: "Email người nhận", order: "Mã đơn hàng", copy: "Sao chép", copied: "Đã sao chép", close: "Đóng",
+      instructions: "Hãy soạn thư mới trong ứng dụng email bạn thường dùng, chẳng hạn như Gmail. Dán địa chỉ bên dưới vào ô người nhận, ghi mã đơn hàng và nội dung cần hỗ trợ trong thư rồi gửi.",
+      example: "Để yêu cầu hoàn tiền, hãy ghi mã đơn hàng kèm lời nhắn như “Tôi muốn được hoàn tiền cho số điểm còn lại trong đơn hàng này.”",
+      manualCopy: "Không thể tự động sao chép. Hãy chọn hoặc nhấn giữ địa chỉ email hay mã đơn hàng để sao chép thủ công.",
+    },
+    confirm: (amount: string, credits: string) => `Bạn muốn hoàn lại toàn bộ ${amount} và thu hồi ${credits} điểm?`,
+  },
 };
 
 interface Copy {
+  title: string;
   available: string; balance: string; reserved: string; unit: string;
   pendingRefund: (amount: string) => string;
   transactions: string; transactionNote: string; balanceAfter: string; reservedAfter: string;
@@ -64,6 +95,7 @@ interface Copy {
 
 export const creditsContent: Record<Language, Copy> = {
   ko: {
+    title: "내 크레딧",
     available: "사용 가능", balance: "남은 크레딧", reserved: "보류 크레딧", unit: "크레딧",
     pendingRefund: amount => `환불로 차감할 크레딧이 ${amount}개 남았습니다. 새로 적립되거나 보류가 해제될 때 자동으로 차감됩니다.`,
     transactions: "크레딧 내역", transactionNote: "가입하면 100크레딧을 받습니다. 쓰기 세트를 처음 열 때 100크레딧을 사용합니다. 한 번 연 세트는 다시 열 수 있고, 문항당 AI 첨삭을 최대 20회 받을 수 있습니다.",
@@ -86,6 +118,7 @@ export const creditsContent: Record<Language, Copy> = {
     kinds: { grant: "지급", reserve: "보류 크레딧", capture: "평가 사용", release: "보류 해제", welcome: "신규 가입 지급", unlock: "세트 열람", purchase: "유료 충전", plan_bonus: "플랜 지급", refund: "환불 차감", restore: "환불 복원" },
   },
   en: {
+    title: "My credits",
     available: "Available", balance: "Remaining credits", reserved: "Credits on hold", unit: "credits",
     pendingRefund: amount => `${amount} credits are still due for a refund. They will be deducted as credits are added or released from hold.`,
     transactions: "Credit history", transactionNote: "Get 100 credits when you sign up. 100 credits unlock a writing set. You can reopen it anytime and get up to 20 AI reviews per question.",
@@ -108,6 +141,7 @@ export const creditsContent: Record<Language, Copy> = {
     kinds: { grant: "Granted", reserve: "On hold", capture: "Charged", release: "Released", welcome: "Signup bonus", unlock: "Set access", purchase: "Credit purchase", plan_bonus: "Plan bonus", refund: "Refund deduction", restore: "Refund reversal" },
   },
   id: {
+    title: "Kredit saya",
     available: "Tersedia", balance: "Sisa kredit", reserved: "Kredit ditahan", unit: "kredit",
     pendingRefund: amount => `Masih ada ${amount} kredit yang perlu dipotong karena pengembalian dana. Kredit akan dipotong saat saldo bertambah atau kredit yang ditahan dilepas.`,
     transactions: "Riwayat kredit", transactionNote: "Dapatkan 100 kredit saat mendaftar. Gunakan 100 kredit untuk membuka satu paket menulis. Paket dapat dibuka kembali kapan saja dan mencakup hingga 20 ulasan AI per soal.",
@@ -128,5 +162,51 @@ export const creditsContent: Record<Language, Copy> = {
       priceChanged: "Harga telah berubah. Periksa harga baru sebelum melanjutkan pembayaran.",
     },
     kinds: { grant: "Diberikan", reserve: "Ditahan", capture: "Dipotong", release: "Dilepas", welcome: "Bonus pendaftaran", unlock: "Akses paket", purchase: "Pembelian kredit", plan_bonus: "Bonus paket", refund: "Potongan pengembalian dana", restore: "Pemulihan kredit" },
+  },
+  zh: {
+    title: "我的积分",
+    available: "可用积分", balance: "剩余积分", reserved: "冻结积分", unit: "积分",
+    pendingRefund: amount => `退款后尚需扣回 ${amount} 积分。积分到账或解冻时将自动扣回。`,
+    transactions: "积分明细", transactionNote: "注册即送 100 积分。首次打开一套写作练习需使用 100 积分。解锁后可随时重新打开，每道题最多可获得 20 次 AI 批改。",
+    balanceAfter: "剩余积分", reservedAfter: "冻结积分",
+    empty: "暂无积分记录。", loading: "正在加载积分信息。",
+    error: "无法加载积分信息，请稍后重试。", retry: "重试", refresh: "刷新",
+    loginRequired: "登录后即可查看积分明细。", previous: "上一页", next: "下一页", page: "页码",
+    topup: "充值", checkAgain: "重新查看付款状态",
+    cardIssuerNotice: "请使用在韩国境外发行的银行卡付款。",
+    priceLoading: "正在加载充值价格。", priceUnavailable: "无法加载充值价格。",
+    paymentHistory: "付款记录",
+    checkout: {
+      opening: "正在打开 Stripe 付款页面。", checking: "正在确认付款。",
+      delayed: "付款确认需要一些时间，请稍后再次查看状态。",
+      fulfilled: "已充值 1,000 积分。", expired: "付款已超时，您可以重新充值。",
+      startError: "无法打开付款页面，请稍后再次点击充值按钮。",
+      checkError: "无法加载付款状态。", unavailable: "找不到此订单。",
+      priceChanged: "充值价格已变更，请确认新价格后再付款。",
+    },
+    kinds: { grant: "发放", reserve: "积分冻结", capture: "批改扣除", release: "积分解冻", welcome: "注册赠送", unlock: "解锁练习", purchase: "付费充值", plan_bonus: "套餐赠送", refund: "退款扣回", restore: "退款撤销返还" },
+  },
+  vi: {
+    title: "Điểm của tôi",
+    available: "Điểm khả dụng", balance: "Điểm còn lại", reserved: "Điểm tạm giữ", unit: "điểm",
+    pendingRefund: amount => `Còn ${amount} điểm cần trừ do hoàn tiền. Hệ thống sẽ tự động trừ khi bạn nhận thêm điểm hoặc khi điểm được giải tỏa.`,
+    transactions: "Lịch sử điểm", transactionNote: "Bạn được tặng 100 điểm khi đăng ký. Lần đầu mở một bộ đề viết sẽ tốn 100 điểm. Bạn có thể mở lại bộ đề bất cứ lúc nào và nhận tối đa 20 lượt AI chữa bài cho mỗi câu.",
+    balanceAfter: "Điểm còn lại", reservedAfter: "Điểm tạm giữ",
+    empty: "Chưa có giao dịch điểm nào.", loading: "Đang tải thông tin điểm…",
+    error: "Không thể tải thông tin điểm. Vui lòng thử lại sau.", retry: "Thử lại", refresh: "Làm mới",
+    loginRequired: "Đăng nhập để xem lịch sử điểm của bạn.", previous: "Trước", next: "Sau", page: "Trang",
+    topup: "Nạp điểm", checkAgain: "Kiểm tra lại trạng thái thanh toán",
+    cardIssuerNotice: "Vui lòng thanh toán bằng thẻ phát hành ngoài Hàn Quốc.",
+    priceLoading: "Đang tải giá nạp điểm…", priceUnavailable: "Không thể tải giá nạp điểm.",
+    paymentHistory: "Lịch sử thanh toán",
+    checkout: {
+      opening: "Đang mở trang thanh toán Stripe…", checking: "Đang xác nhận thanh toán…",
+      delayed: "Việc xác nhận thanh toán cần thêm thời gian. Vui lòng kiểm tra lại trạng thái sau.",
+      fulfilled: "Đã nạp 1.000 điểm.", expired: "Phiên thanh toán đã hết hạn. Bạn có thể nạp lại.",
+      startError: "Không thể mở trang thanh toán. Vui lòng nhấn lại nút nạp điểm sau.",
+      checkError: "Không thể tải trạng thái thanh toán.", unavailable: "Không tìm thấy đơn hàng này.",
+      priceChanged: "Giá nạp điểm đã thay đổi. Vui lòng kiểm tra giá mới trước khi thanh toán.",
+    },
+    kinds: { grant: "Cộng điểm", reserve: "Tạm giữ", capture: "Trừ điểm chấm bài", release: "Bỏ tạm giữ", welcome: "Điểm tặng khi đăng ký", unlock: "Mở bộ đề", purchase: "Nạp điểm", plan_bonus: "Điểm tặng theo gói", refund: "Trừ điểm do hoàn tiền", restore: "Khôi phục điểm do hủy hoàn tiền" },
   },
 };

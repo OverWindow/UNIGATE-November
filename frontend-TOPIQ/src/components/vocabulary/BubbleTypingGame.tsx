@@ -37,6 +37,20 @@ const copy = {
     sound: "Suara", done: "Waktu habis!", again: "Main lagi",
     result: (words: number) => `Kamu memecahkan ${words} gelembung.`,
   },
+  zh: {
+    back: "单词本",
+    time: "剩余时间", lines: "已完成行数", input: "输入韩语单词", placeholder: "在这里输入第一个单词",
+    hint: "从左往右输入单词。打完四个单词，整排泡泡就会接连爆开！",
+    sound: "音效", done: "时间到！", again: "再玩一次",
+    result: (words: number) => `你打破了 ${words} 个泡泡。`,
+  },
+  vi: {
+    back: "Sổ từ vựng",
+    time: "Thời gian còn lại", lines: "Số hàng đã xong", input: "Gõ từ tiếng Hàn", placeholder: "Gõ từ đầu tiên vào đây",
+    hint: "Gõ các từ từ trái sang phải. Gõ đủ bốn từ để làm nổ cả hàng bong bóng!",
+    sound: "Âm thanh", done: "Hết giờ!", again: "Chơi lại",
+    result: (words: number) => `Bạn đã làm nổ ${words} bong bóng.`,
+  },
 };
 
 function BubbleTray({ words, active, ripple = false }: {

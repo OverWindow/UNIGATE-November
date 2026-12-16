@@ -1,3 +1,9 @@
+"use client";
+
+import { useApp } from "./providers";
+import { landingContent } from "@/lib/landing-content";
+
 export default function Loading() {
-  return <div className="site-loading" role="status" aria-label="로딩 중"><span aria-hidden="true" /></div>;
+  const { language } = useApp();
+  return <div className="site-loading" role="status" aria-label={landingContent[language].accessibility.loading}><span aria-hidden="true" /></div>;
 }

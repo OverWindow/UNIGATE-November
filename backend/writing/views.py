@@ -14,6 +14,7 @@ from accounts.rate_limits import RateLimitUnavailable, record_attempt
 from accounts.views import api_response
 from question_bank.writing import WritingUnavailable
 
+from .contract import FEEDBACK_LANGUAGES
 from .models import Evaluation
 from .services import EvaluationError, config_data, expire_for_user, serialize, submit, unlock
 
@@ -88,7 +89,7 @@ def evaluations(request):
         if not isinstance(data, dict) or not required <= set(data) <= required | {"feedbackLanguage"}:
             raise ValueError
         feedback_language = data.get("feedbackLanguage", "ko")
-        if feedback_language not in ("ko", "en", "id"):
+        if not isinstance(feedback_language, str) or feedback_language not in FEEDBACK_LANGUAGES:
             raise ValueError
         if type(data["typeSlot"]) is not int or data["typeSlot"] not in (51, 52, 53, 54):
             raise ValueError

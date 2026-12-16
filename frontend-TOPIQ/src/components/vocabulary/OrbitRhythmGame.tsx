@@ -38,6 +38,22 @@ const copy = {
     anyKey: "Tekan tombol apa saja untuk mulai", tapStart: "Ketuk papan untuk mulai", keys: "Papan tombol Korea", hits: "Ubin tepat", best: "Kombo terbaik", wrong: "Periksa hurufnya",
     score: "Skor", combo: "Kombo", perfect: "Pas sekali", early: "Sedikit cepat", late: "Sedikit lambat", miss: "Terlewat", offbeat: "Tunggu ketukannya",
   },
+  zh: {
+    title: "韩文轨道", back: "单词本", start: "开始演奏", loading: "正在加载音乐…", pause: "暂停",
+    paused: "已暂停", resume: "继续演奏", done: "演奏结束", again: "再玩一次", retry: "重试",
+    error: "无法加载音乐。", hint: "小球落在方块上时，输入方块上的辅音或元音，也可以点击屏幕键盘。",
+    direction: "小球匀速旋转。落在标有 ↶ 或 ↷ 的方块上时，旋转方向会反转。",
+    anyKey: "按任意键开始", tapStart: "轻触游戏区开始", keys: "韩语两套式键盘", hits: "命中方块", best: "最高连击", wrong: "请检查字母",
+    score: "得分", combo: "连击", perfect: "完美", early: "稍快", late: "稍慢", miss: "错过了", offbeat: "等节拍再按",
+  },
+  vi: {
+    title: "Quỹ đạo Hangul", back: "Sổ từ vựng", start: "Bắt đầu", loading: "Đang tải nhạc…", pause: "Tạm dừng",
+    paused: "Đã tạm dừng", resume: "Tiếp tục", done: "Hết bài", again: "Chơi lại", retry: "Thử lại",
+    error: "Không mở được bản nhạc.", hint: "Khi bóng chạm ô, gõ phụ âm hoặc nguyên âm trên ô. Bạn cũng có thể chạm vào bàn phím trên màn hình.",
+    direction: "Bóng quay với tốc độ không đổi và sẽ đổi chiều khi chạm ô ↶ hoặc ↷.",
+    anyKey: "Nhấn phím bất kỳ để bắt đầu", tapStart: "Chạm vào bảng để bắt đầu", keys: "Bàn phím tiếng Hàn Dubeolsik", hits: "Ô trúng", best: "Combo cao nhất", wrong: "Kiểm tra chữ cái",
+    score: "Điểm", combo: "Combo", perfect: "Chuẩn", early: "Hơi sớm", late: "Hơi muộn", miss: "Trượt", offbeat: "Chờ đúng nhịp",
+  },
 };
 type Phase = "ready" | "loading" | "playing" | "paused" | "done" | "error";
 type Cue = OrbitFeedback | number | null;

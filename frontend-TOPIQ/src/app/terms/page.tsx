@@ -110,6 +110,72 @@ const copy = {
       ], link: { href: mediation, label: "Komite Penyelesaian Sengketa Konten Korea" } },
     ],
   },
+  zh: {
+    intro: "本条款说明用户和运营方在使用 TOPIQ 学习韩语以及购买和使用积分时应遵守的规定。",
+    sections: [
+      { title: "服务与账号", paragraphs: [
+        "TOPIQ 提供用于备考 TOPIK 的 PBT 和 IBT 模拟考试、单词本及写作练习。任何人都可以查看已发布的考试场次，登录后方可参加考试。对于 PBT 和 IBT 的阅读和听力考试，Free 会员可作答每种考试形式下各科目的第一套公开试题，Plus 会员可作答所有公开试题。写作评估记录及积分与登录的账号关联。",
+        "Plus 订阅按您选择的 1 个月、3 个月或 6 个月的周期自动扣款。付费期内每月发放 400 积分，剩余积分可结转。您可以在“设置 → 管理订阅 → 管理付款”中取消下次续订，服务可继续使用至已付费期结束。",
+        "符合条件的月度订阅用户可免费试用 7 天，每个账号和每张银行卡各限一次。在 Stripe 手动绑定银行卡，并同意 TOPIQ 所示的转为付费订阅的时间和条件后，试用即开始。试用期满时，系统将从已绑定的银行卡自动扣款 9,900 韩元，此后每月收取相同金额。如果在试用期满前通过设置中的“管理订阅”取消订阅，您仍可使用 Plus 内容至试用结束，订阅费为 0 韩元。试用期间不发放付费订阅的每月积分，首次付款成功时将发放 400 积分。已试用过的账号重新开通月度订阅时，将立即扣款 9,900 韩元，此后每月收取相同金额。订阅 3 个月或 6 个月的套餐时，开通时分别收取 23,900 韩元或 43,900 韩元。",
+        "请使用您本人可访问的邮箱注册，并妥善保管账号密码和验证链接。不得擅自使用他人的账号或付款方式，也不得干扰其他用户学习。",
+      ] },
+      { title: "模拟考试与 AI 写作评估", paragraphs: [
+        "模拟考试分数仅供了解学习进度，不能用作 TOPIK 官方成绩或等级证明。AI 写作导师会为提交的答案评分并提供修改建议。说明可能有误，请结合原文核对。",
+      ] },
+      { title: "积分的购买与使用", paragraphs: [
+        "您可以在账号菜单的“积分”中查看能否充值、积分余额和交易记录。即使暂停充值，也可以继续使用已有积分进行学习。",
+        "付费积分和免费积分均可使用至账号注销时。系统优先扣除单次付费充值的积分。如有多笔充值，先扣除最早到账的订单中的积分。",
+        "Free 和 Plus 会员首次打开一套写作练习时均需使用 100 积分。解锁后可使用同一账号重新打开，每道题最多可获得 20 次写作评估，无需额外扣除积分。",
+      ] },
+      { title: "撤回购买与退款", paragraphs: [
+        "如某笔单次充值订单的积分尚未使用，您可在设置中的“单次积分充值退款”申请该订单的全额退款。如已使用部分积分，请通过该订单的“联系客服”申请退还剩余付费积分对应的款项。如遇重复扣款或积分未到账，请通过付款与退款咨询邮箱联系我们。免费积分不可兑换现金退款。",
+        "对于适用韩国《电子商务法》的购买行为，原则上可自收到书面合同内容之日起 7 天内申请撤回购买。若服务开始提供的时间更晚，则从开始提供服务之日起计算。",
+        "数字内容已开始提供且符合法定告知等要求时，撤回权可能受到限制。对于可分批提供的内容，尚未提供的部分仍适用撤回权。如有重复扣款或实际收到的服务与所购内容不符，您可以凭付款记录要求更正或退款。",
+      ], link: { href: withdrawalLaw, label: "韩国《电子商务法》第 17 条关于撤回购买的规定（韩文）" } },
+      { title: "内容与提交的答案", paragraphs: [
+        "学习资料可按照各权利人的使用条件用于个人学习。未经另行许可且无法律依据，不得复制试题、音频或解析用于销售或分发。开源软件和词典数据适用许可证页面所列的条件。",
+        "用户对自己撰写的答案享有相应权利。TOPIQ 仅在依用户要求进行评估、提供结果和查询历史记录所需的范围内处理答案。",
+      ], link: { href: "/open-source-licenses", label: "开源许可证" } },
+      { title: "条款变更、终止使用与争议", paragraphs: [
+        "您可以通过上方咨询邮箱申请注销账号。如服务终止，我们将在网站上公布终止时间安排及剩余付费积分的退款申请方式。",
+        "运营方修改条款时，将通知用户变更内容和生效日期。如变更对用户不利，将提前通知。用户可以停止使用服务或申请注销账号。账号注销与付费交易的撤回或退款可分别申请。",
+        "如就付费内容的使用或付款发生争议，可以向韩国内容争议调解委员会申请咨询或调解。用户有权依据相关法律法规请求损害赔偿并提起诉讼。",
+      ], link: { href: mediation, label: "韩国内容争议调解委员会" } },
+    ],
+  },
+  vi: {
+    intro: "Các điều khoản này quy định trách nhiệm của người dùng và đơn vị vận hành khi người dùng học tiếng Hàn, mua và sử dụng điểm trên TOPIQ.",
+    sections: [
+      { title: "Dịch vụ và tài khoản", paragraphs: [
+        "TOPIQ cung cấp các bài thi thử PBT và IBT, sổ từ vựng và bài luyện viết để ôn thi TOPIK. Mọi người đều có thể xem các đợt thi đã công bố, nhưng cần đăng nhập để làm bài. Đối với phần đọc và nghe của PBT và IBT, thành viên Free được làm bộ đề công khai đầu tiên của từng phần ở mỗi hình thức thi. Thành viên Plus được làm tất cả các bộ đề đã công bố. Lịch sử chấm bài viết và số dư điểm được liên kết với tài khoản đã đăng nhập.",
+        "Phí đăng ký Plus được thu tự động theo chu kỳ 1, 3 hoặc 6 tháng mà bạn chọn. Trong thời gian trả phí, bạn được cấp 400 điểm mỗi tháng. Điểm còn lại được chuyển sang tháng sau. Bạn có thể hủy lần gia hạn tiếp theo trong phần Cài đặt → Quản lý đăng ký → Quản lý thanh toán và tiếp tục sử dụng dịch vụ đến hết thời gian đã trả phí.",
+        "Người đăng ký gói tháng đủ điều kiện được dùng thử miễn phí 7 ngày, tối đa một lần cho mỗi tài khoản và một lần cho mỗi thẻ. Thời gian dùng thử bắt đầu khi bạn trực tiếp đăng ký thẻ trên Stripe và đồng ý với thời điểm cùng các điều kiện chuyển sang trả phí hiển thị trên TOPIQ. Khi hết hạn dùng thử, hệ thống sẽ tự động thu 9.900 won từ thẻ đã đăng ký và tiếp tục thu cùng số tiền này mỗi tháng. Nếu hủy trước khi hết hạn trong phần Quản lý đăng ký của mục Cài đặt, bạn vẫn được sử dụng nội dung Plus đến hết thời gian dùng thử và phí đăng ký là 0 won. Trong thời gian dùng thử, bạn chưa được cấp điểm hằng tháng của gói trả phí. Bạn sẽ nhận 400 điểm khi thanh toán lần đầu thành công. Khi tài khoản đã dùng thử đăng ký lại gói tháng, hệ thống sẽ thu ngay 9.900 won và tiếp tục thu cùng số tiền này mỗi tháng. Phí thu tại thời điểm đăng ký gói 3 tháng và 6 tháng lần lượt là 23.900 won và 43.900 won.",
+        "Hãy đăng ký bằng địa chỉ email bạn có thể truy cập và bảo mật mật khẩu cùng liên kết xác minh. Bạn không được sử dụng tài khoản hoặc phương thức thanh toán của người khác khi chưa được phép hay cản trở việc học của người dùng khác.",
+      ] },
+      { title: "Thi thử và chấm bài viết bằng AI", paragraphs: [
+        "Điểm thi thử chỉ dùng để tham khảo tiến độ học tập. Bạn không thể dùng điểm này làm kết quả TOPIK chính thức hay chứng nhận cấp độ. Gia sư viết AI chấm điểm và đề xuất chỉnh sửa cho bài bạn nộp. Phần giải thích có thể có sai sót, vì vậy hãy đối chiếu với bản gốc.",
+      ] },
+      { title: "Mua và sử dụng điểm", paragraphs: [
+        "Bạn có thể kiểm tra xem chức năng nạp điểm có đang hoạt động hay không, xem số dư và lịch sử giao dịch trong mục “Điểm” của trình đơn tài khoản. Trong thời gian tạm ngừng nạp điểm, bạn vẫn có thể dùng điểm hiện có để học.",
+        "Bạn có thể sử dụng cả điểm mua và điểm miễn phí cho đến khi đóng tài khoản. Hệ thống ưu tiên trừ điểm từ các lần nạp lẻ có trả phí. Nếu có nhiều lần nạp, điểm của đơn được cộng trước sẽ bị trừ trước.",
+        "Cả thành viên Free và Plus đều sử dụng 100 điểm khi mở một bộ đề viết lần đầu. Sau khi mở khóa, bạn có thể mở lại bộ đề bằng cùng tài khoản và được chấm bài viết tối đa 20 lần cho mỗi câu mà không bị trừ thêm điểm.",
+      ] },
+      { title: "Hủy giao dịch và hoàn tiền", paragraphs: [
+        "Nếu chưa sử dụng điểm nào từ một đơn nạp lẻ, bạn có thể yêu cầu hoàn tiền toàn bộ cho đơn đó trong phần “Hoàn tiền cho lần nạp điểm lẻ” của mục Cài đặt. Nếu đã dùng một phần, hãy chọn “Liên hệ hỗ trợ” trên đơn để yêu cầu hoàn tiền một phần cho số điểm đã mua còn lại. Nếu bị trừ tiền hai lần hoặc chưa nhận được điểm, hãy gửi email đến địa chỉ hỗ trợ thanh toán và hoàn tiền. Chính sách hoàn tiền mặt không áp dụng cho điểm miễn phí.",
+        "Đối với giao dịch mua thuộc phạm vi điều chỉnh của Luật Thương mại điện tử Hàn Quốc, về nguyên tắc bạn có thể yêu cầu hủy giao dịch trong vòng 7 ngày kể từ ngày nhận nội dung hợp đồng bằng văn bản. Nếu dịch vụ bắt đầu được cung cấp muộn hơn, thời hạn được tính từ ngày bắt đầu cung cấp dịch vụ.",
+        "Quyền hủy giao dịch có thể bị hạn chế nếu việc cung cấp nội dung số đã bắt đầu và các yêu cầu như thông báo theo luật định đã được đáp ứng. Với nội dung có thể cung cấp theo từng phần, quyền hủy vẫn áp dụng cho phần chưa được cung cấp. Nếu bị trừ tiền hai lần hoặc nhận dịch vụ khác với nội dung đã mua, bạn có thể căn cứ vào lịch sử thanh toán để yêu cầu điều chỉnh hoặc hoàn tiền.",
+      ], link: { href: withdrawalLaw, label: "Quy định về quyền hủy giao dịch theo Điều 17 Luật Thương mại điện tử Hàn Quốc (tiếng Hàn)" } },
+      { title: "Nội dung và bài làm đã nộp", paragraphs: [
+        "Bạn có thể sử dụng tài liệu cho mục đích học tập cá nhân theo điều kiện của từng chủ sở hữu quyền. Bạn không được sao chép đề thi, bản ghi âm hoặc lời giải để bán hay phân phối nếu không có sự cho phép riêng hoặc căn cứ pháp lý. Phần mềm nguồn mở và dữ liệu từ điển tuân theo các điều kiện ghi trên trang giấy phép.",
+        "Người dùng giữ các quyền đối với bài làm do mình viết. TOPIQ xử lý bài làm trong phạm vi cần thiết để chấm bài theo yêu cầu của người dùng, cung cấp kết quả và cho phép xem lại lịch sử.",
+      ], link: { href: "/open-source-licenses", label: "Giấy phép nguồn mở" } },
+      { title: "Thay đổi điều khoản, chấm dứt sử dụng và tranh chấp", paragraphs: [
+        "Bạn có thể yêu cầu đóng tài khoản qua địa chỉ email liên hệ ở trên. Nếu ngừng dịch vụ, chúng tôi sẽ thông báo trên trang web về lịch ngừng dịch vụ và cách yêu cầu hoàn tiền cho số điểm đã mua còn lại.",
+        "Khi sửa đổi điều khoản, đơn vị vận hành sẽ thông báo nội dung thay đổi và ngày có hiệu lực. Các thay đổi bất lợi cho người dùng sẽ được thông báo trước. Người dùng có thể ngừng sử dụng dịch vụ hoặc yêu cầu đóng tài khoản. Bạn có thể gửi yêu cầu đóng tài khoản riêng với yêu cầu hủy giao dịch trả phí hoặc hoàn tiền.",
+        "Nếu có tranh chấp về việc sử dụng nội dung trả phí hoặc thanh toán, bạn có thể yêu cầu Ủy ban Hòa giải tranh chấp nội dung Hàn Quốc tư vấn hoặc hòa giải. Bạn có quyền yêu cầu bồi thường thiệt hại và khởi kiện theo quy định pháp luật có liên quan.",
+      ], link: { href: mediation, label: "Ủy ban Hòa giải tranh chấp nội dung Hàn Quốc" } },
+    ],
+  },
 };
 
 export default function TermsPage() {

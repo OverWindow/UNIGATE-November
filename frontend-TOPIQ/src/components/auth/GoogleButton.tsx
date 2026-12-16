@@ -117,7 +117,7 @@ export default function GoogleButton({ onStep }: { onStep: (step: GoogleStep) =>
       element.replaceChildren();
       // Google's medium button omits the returning user's name and photo.
       client.renderButton(element, {
-        type: "standard", size: "medium", text: "signin_with", locale: language, width: String(width),
+        type: "standard", size: "medium", text: "signin_with", locale: language === "zh" ? "zh-CN" : language, width: String(width),
       });
       // The inline button uses the SDK's initial language until the localized iframe loads.
       const button = element.querySelector('[role="button"][aria-labelledby]');

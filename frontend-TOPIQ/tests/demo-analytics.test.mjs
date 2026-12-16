@@ -8,6 +8,8 @@ import * as React from "react";
 import ts from "typescript";
 import * as analytics from "../src/lib/analytics.ts";
 import * as paths from "../src/lib/locale-path.ts";
+import * as landing from "../src/lib/landing-content.ts";
+import * as auth from "../src/lib/auth/auth-content.ts";
 
 const require = createRequire(import.meta.url);
 const disabledKey = `ga-disable-${analytics.GA_MEASUREMENT_ID}`;
@@ -48,8 +50,58 @@ test("the tag waits for session resolution and stays off for demos and password 
   assert.equal(SiteAnalytics(), null);
   session.user = { isDemo: false };
   assert.ok(SiteAnalytics());
-  path = "/en/password/confirm";
-  assert.equal(SiteAnalytics(), null);
+  for (const language of ["en", "zh", "vi"]) {
+    path = paths.localizedPath("/password/confirm", language);
+    assert.equal(SiteAnalytics(), null);
+  }
+});
+
+test("language selections track only a change, keep the current page and protect unfinished work", () => {
+  const calls = [], visits = [];
+  let selected;
+  const session = { language: "zh", status: "anonymous", user: null, setLanguage(code) { selected = code; } };
+  window.gtag = (...args) => calls.push(args);
+  window.location = { origin: "https://topiq.test", pathname: "/zh/plans", search: "?page=2", hash: "#details",
+    assign: url => visits.push(url) };
+  const Header = component("components/SiteHeader", {
+    react: { ...React, useEffect() {}, useRef: () => ({}), useState: value => [value, () => {}] },
+    "next/image": { default: () => null }, "next/link": { default: () => null },
+    "next/navigation": { usePathname: () => window.location.pathname },
+    "@/app/providers": { useApp: () => session },
+    "@/lib/use-navigation-router": { default: () => ({}) },
+    "@/lib/landing-content": landing, "@/lib/auth/auth-content": auth, "@/lib/demo-content": {},
+  });
+  function buttons(element) {
+    if (!element?.props) return [];
+    if (element.props.id === "language-options") return element.props.children;
+    return React.Children.toArray(element.props.children).flatMap(buttons);
+  }
+  function select(tag) {
+    const options = buttons(Header({}));
+    assert.deepEqual(options.map(option => option.props.lang), ["ko", "en", "id", "zh-Hans", "vi"]);
+    options.find(option => option.props.lang === tag).props.onClick();
+  }
+  select("zh-Hans");
+  assert.deepEqual(calls, []);
+  select("vi");
+  assert.equal(selected, "vi");
+  assert.deepEqual(visits, ["/vi/plans?page=2#details"]);
+  assert.deepEqual(calls, [["event", "select_content", { content_type: "language", content_id: "vi",
+    previous_language: "zh", page_location: "https://topiq.test/zh", page_referrer: "", send_to: analytics.GA_MEASUREMENT_ID }]]);
+  session.language = "vi";
+  window.location.pathname = "/vi/password/confirm";
+  select("zh-Hans");
+  assert.equal(selected, "zh");
+  assert.equal(calls.length, 1);
+  const inProgress = ["/vi/pbt/attempts/1", "/vi/ibt/attempts/2", "/vi/writing/sets/3", "/vi/verify-email",
+    "/vi/vocabulary/sets/4", "/vi/vocabulary/sets/4/quiz"];
+  for (const path of inProgress) {
+    window.location.pathname = path;
+    select("zh-Hans");
+  }
+  assert.equal(visits.length, 1);
+  assert.equal(calls.length, 1 + inProgress.length);
+  assert.ok(!JSON.stringify(calls).includes("attempts"));
 });
 
 test("session blocking suppresses a loaded tag, pending client IDs and demo events", async () => {

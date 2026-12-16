@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { languageTag } from "@/lib/locale-path";
 import { trackEvent } from "@/lib/analytics";
 import type { Language } from "@/lib/landing-content";
 import type { Evaluation } from "@/lib/writing/writing-api";
@@ -12,6 +13,7 @@ export default function WritingCorrection({ correction, answer, typeSlot, langua
   correction: Correction; answer: Evaluation["answer"]; typeSlot: number; language: Language; onNext?: () => void;
 }) {
   const t = evaluationContent[language];
+  const lang = languageTag(language);
   const p = t.practice;
   const [mode, setMode] = useState<Mode | null>(null);
   const [typed, setTyped] = useState("");
@@ -54,12 +56,12 @@ export default function WritingCorrection({ correction, answer, typeSlot, langua
 
   return <>
     <div className="writing-correction-comparison" data-recall={recall && !complete || undefined}>
-      <div><span lang={language}>{t.before}</span><p lang="ko"><del>{mode ? target.original : correction.original}</del></p></div>
-      {(!recall || complete) && <div><span lang={language}>{mode ? p.target : t.after}</span>
+      <div><span lang={lang}>{t.before}</span><p lang="ko"><del>{mode ? target.original : correction.original}</del></p></div>
+      {(!recall || complete) && <div><span lang={lang}>{mode ? p.target : t.after}</span>
         <p lang="ko" id={mode ? instructionId : undefined}><ins>{mode ? target.expected : correction.suggestion}</ins></p></div>}
     </div>
     <p className="writing-correction-reason">{correction.reason}</p>
-    {target.expected.trim() && <div className="writing-practice" lang={language}>
+    {target.expected.trim() && <div className="writing-practice" lang={lang}>
       {!mode ? <button className="writing-practice-action" type="button" onClick={() => start("copy")}>{p.start}</button>
         : complete ? <>
           <p className="writing-practice-complete" tabIndex={-1} ref={completion}>{p.complete}</p>
@@ -83,9 +85,9 @@ export default function WritingCorrection({ correction, answer, typeSlot, langua
               if (kind === "equal") return text;
               const Mark = kind === "missing" ? "ins" : "del";
               const label = kind === "missing" ? p.missing : p.extra;
-              return <Mark key={index}><span className="sr-only" lang={language}>{label} </span>
+              return <Mark key={index}><span className="sr-only" lang={lang}>{label} </span>
                 {text.split(/([ \n])/u).map((part, i) => part === " " || part === "\n"
-                  ? <span key={i} role="img" aria-label={part === " " ? p.space : p.newline} lang={language}>{part === " " ? "␣" : "↵"}</span>
+                  ? <span key={i} role="img" aria-label={part === " " ? p.space : p.newline} lang={lang}>{part === " " ? "␣" : "↵"}</span>
                   : part)}</Mark>;
             })}</p>
           </div>}

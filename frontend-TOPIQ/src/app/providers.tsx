@@ -5,7 +5,7 @@ import { getSession, signIn, signOut, signUp, type AuthUser, type SignupInput } 
 import { setSessionAnalyticsBlocked } from "@/lib/analytics";
 import { creditsRequest, type CreditBalance } from "@/lib/writing/writing-api";
 import type { Language } from "@/lib/landing-content";
-import { isPasswordConfirmPath, localizedPath } from "@/lib/locale-path";
+import { isLanguage, isPasswordConfirmPath, languageTag, localizedPath } from "@/lib/locale-path";
 
 interface AppContextValue {
   language: Language;
@@ -103,7 +103,7 @@ export default function Providers({ children, initialLanguage }: { children: Rea
     if (isPasswordConfirmPath(window.location.pathname)) return;
     try {
       const saved = localStorage.getItem(languageStorageKey);
-      if (initialLanguage === "ko" && (saved === "en" || saved === "id")) {
+      if (initialLanguage === "ko" && isLanguage(saved) && saved !== "ko") {
         window.location.replace(`${localizedPath(window.location.pathname, saved)}${window.location.search}${window.location.hash}`);
       }
     } catch { /* Storage may be unavailable. */ }
@@ -114,7 +114,7 @@ export default function Providers({ children, initialLanguage }: { children: Rea
     try { localStorage.setItem(languageStorageKey, next); } catch { /* Keep the in-memory selection. */ }
   }, []);
 
-  useEffect(() => { document.documentElement.lang = language; }, [language]);
+  useEffect(() => { document.documentElement.lang = languageTag(language); }, [language]);
 
   const refreshCredits = useCallback(async (signal: AbortSignal) => {
     const session = generation.current;

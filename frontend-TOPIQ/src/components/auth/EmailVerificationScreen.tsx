@@ -7,6 +7,7 @@ import { useApp } from "@/app/providers";
 import { AuthError, verifyEmail, type VerifiedEmail } from "@/lib/auth/auth-api";
 import { authContent } from "@/lib/auth/auth-content";
 import { emailContent } from "@/lib/auth/email-content";
+import { localizedPath } from "@/lib/locale-path";
 import AuthScreen from "./AuthScreen";
 import SiteHeader from "../SiteHeader";
 
@@ -56,10 +57,10 @@ export default function EmailVerificationScreen() {
             {canRetry && <button className="button button-primary auth-submit" onClick={() => {
               request.current = null; setError(""); setAttempt(attempt + 1);
             }}>{a.retry}</button>}
-            <Link className="verification-change" href="/signup">{t.restart}</Link>
+            <Link className="verification-change" href={localizedPath("/signup", language)}>{t.restart}</Link>
           </> : <p className="auth-state" role="status">{t.checking}</p>}
         </div>
-        <Link className="auth-home-link" href="/"><ArrowLeft size={14} aria-hidden="true" /> {a.home}</Link>
+        <Link className="auth-home-link" href={localizedPath("/", language)}><ArrowLeft size={14} aria-hidden="true" /> {a.home}</Link>
       </main>
     </>
   );

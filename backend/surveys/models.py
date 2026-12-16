@@ -4,6 +4,8 @@ from django.db import models
 from django.db.models.functions import Now, Trim
 from django.db.models.lookups import Exact
 
+from config.topiq_languages import LANGUAGES
+
 
 class EducationType(models.TextChoices):
     HIGH_SCHOOL_GRADUATE = "high_school_graduate", "High school graduate (never attended college)"
@@ -64,7 +66,7 @@ class SurveyResponse(models.Model):
 
 class SignupSurveyResponse(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, models.CASCADE, primary_key=True, related_name="signup_survey")
-    language = models.CharField(max_length=2, choices=[("ko", "한국어"), ("en", "English"), ("id", "Indonesia")])
+    language = models.CharField(max_length=2, choices=LANGUAGES)
     nationality_code = models.CharField(max_length=5)
     birth_year = models.PositiveSmallIntegerField()
     topik_reasons = models.JSONField()

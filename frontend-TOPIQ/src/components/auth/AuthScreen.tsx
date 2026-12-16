@@ -10,7 +10,7 @@ import { AuthError, finishGoogleSignup, linkGoogle, safeReturnPath, type GoogleS
 import { authContent } from "@/lib/auth/auth-content";
 import { emailContent } from "@/lib/auth/email-content";
 import { passwordContent } from "@/lib/auth/password-content";
-import { localizedPath } from "@/lib/locale-path";
+import { localizedPath, unlocalizedPath } from "@/lib/locale-path";
 import { emptySurvey, signupSurveyCopy, surveyErrors } from "@/lib/learner-survey";
 import SiteHeader from "../SiteHeader";
 import EmailVerificationRequest from "./EmailVerificationRequest";
@@ -25,7 +25,7 @@ export default function AuthScreen({ mode, verification, returnPath }: {
   const { language, status, refreshSession, login, signup } = useApp();
   const router = useRouter();
   const search = useSearchParams();
-  const next = safeReturnPath(returnPath || search.get("next"));
+  const next = localizedPath(unlocalizedPath(safeReturnPath(returnPath || search.get("next"))), language);
   const [pending, setPending] = useState(false);
   const [google, setGoogle] = useState<GoogleStep | null>(verification?.googleFlow ? {
     step: "signup", flow: verification.googleFlow, email: verification.email, expiresAt: verification.expiresAt, needsEmail: false,
@@ -47,8 +47,8 @@ export default function AuthScreen({ mode, verification, returnPath }: {
   const isSurvey = isSignup && signupStep === "survey";
   const title = isLink ? t.googleLink : isSignup ? isSurvey ? s.title : t.signup : t.welcome;
   const expiresAt = google?.expiresAt ?? verification?.expiresAt;
-  const loginHref = `/login?next=${encodeURIComponent(next)}`;
-  const signupHref = `/signup?next=${encodeURIComponent(next)}`;
+  const loginHref = `${localizedPath("/login", language)}?next=${encodeURIComponent(next)}`;
+  const signupHref = `${localizedPath("/signup", language)}?next=${encodeURIComponent(next)}`;
 
   const continueGoogle = useCallback((step: GoogleStep) => {
     setFields({});
@@ -205,7 +205,7 @@ export default function AuthScreen({ mode, verification, returnPath }: {
             {isSignup ? t.hasAccount : t.noAccount}<Link href={isSignup ? loginHref : signupHref}>{isSignup ? t.login : t.signup}</Link>
           </>}</p>
         </div>
-        <Link className="auth-home-link" href="/"><ArrowLeft size={14} aria-hidden="true" /> {t.home}</Link>
+        <Link className="auth-home-link" href={localizedPath("/", language)}><ArrowLeft size={14} aria-hidden="true" /> {t.home}</Link>
       </main>
     </>
   );

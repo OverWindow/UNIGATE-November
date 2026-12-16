@@ -72,7 +72,8 @@ export function writingTaskLabel(id: string, question: Evaluation["question"], l
   if (id === "a" || id === "b") {
     const blank = id === "a" ? "㉠" : "㉡";
     return { ko: `${blank}의 문맥·의미·문법·격식`, en: `${blank}: context, meaning, grammar and register`,
-      id: `${blank}: konteks, makna, tata bahasa, dan ragam bahasa` }[language];
+      id: `${blank}: konteks, makna, tata bahasa, dan ragam bahasa`, zh: `${blank} 的语境、含义、语法与语体`,
+      vi: `${blank}: ngữ cảnh, ý nghĩa, ngữ pháp và văn phong` }[language];
   }
   const match = /^(requirement|material|note):([1-9]\d*)$/.exec(id);
   if (!match || !question) return undefined;
@@ -80,5 +81,7 @@ export function writingTaskLabel(id: string, question: Evaluation["question"], l
   if (match[1] === "requirement") return question.requirements[index];
   if (match[1] === "note") return question.material_notes[index];
   const title = question.materials[index]?.title;
-  return title ? `${{ ko: "자료의 정보와 관계", en: "Data and relationships", id: "Data dan hubungannya" }[language]}: ${title}` : undefined;
+  const label = { ko: "자료의 정보와 관계", en: "Data and relationships", id: "Data dan hubungannya",
+    zh: "资料中的信息及其关系", vi: "Thông tin và mối liên hệ trong tư liệu" };
+  return title ? `${label[language]}: ${title}` : undefined;
 }

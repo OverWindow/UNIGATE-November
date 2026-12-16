@@ -36,4 +36,22 @@ export const emailContent: Record<Language, EmailContent> = {
     checking: "Memeriksa tautan verifikasi…", verified: "Email terverifikasi", finish: "Emailmu sudah terverifikasi. Tentukan nama panggilan dan kata sandi, lalu lengkapi survei belajar.",
     invalidTitle: "Periksa tautan verifikasimu.", restart: "Verifikasi email lagi",
   },
+  zh: {
+    title: "验证邮箱",
+    send: "发送验证邮件", sentTitle: "请查收邮件",
+    sentDescription: "我们已向以下邮箱发送验证链接。请点击邮件中的按钮继续注册。",
+    expiry: "链接在 15 分钟内有效。如果没有收到邮件，请检查垃圾邮件文件夹。",
+    resend: "重新发送验证邮件", cooldown: "{seconds} 秒后可重新发送", change: "使用其他邮箱",
+    checking: "正在检查验证链接…", verified: "已验证的邮箱", finish: "邮箱验证成功。请设置昵称和密码，然后填写学习问卷。",
+    invalidTitle: "请检查验证链接", restart: "重新验证邮箱",
+  },
+  vi: {
+    title: "Xác minh email",
+    send: "Gửi email xác minh", sentTitle: "Kiểm tra hộp thư đến",
+    sentDescription: "Chúng tôi đã gửi liên kết xác minh đến địa chỉ bên dưới. Nhấn nút trong email để tiếp tục đăng ký.",
+    expiry: "Liên kết có hiệu lực trong 15 phút. Nếu chưa nhận được email, hãy kiểm tra thư mục thư rác.",
+    resend: "Gửi lại email xác minh", cooldown: "Gửi lại sau {seconds} giây", change: "Dùng email khác",
+    checking: "Đang kiểm tra liên kết xác minh…", verified: "Email đã xác minh", finish: "Bạn đã xác minh email. Hãy đặt biệt danh và mật khẩu rồi hoàn thành khảo sát học tập.",
+    invalidTitle: "Kiểm tra liên kết xác minh", restart: "Xác minh lại email",
+  },
 };

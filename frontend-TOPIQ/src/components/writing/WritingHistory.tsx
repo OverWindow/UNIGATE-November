@@ -7,6 +7,7 @@ import { useApp } from "@/app/providers";
 import { writingRequest, WritingError, type Evaluation, type WritingSet } from "@/lib/writing/writing-api";
 import { evaluationContent } from "@/lib/writing/writing-evaluation-content";
 import { writingContent } from "@/lib/writing/writing-content";
+import { localizedPath } from "@/lib/locale-path";
 import WritingResultModal from "./WritingResultModal";
 
 export default function WritingHistory({ id }: { id?: string }) {
@@ -14,6 +15,7 @@ export default function WritingHistory({ id }: { id?: string }) {
   const { language, refreshSession } = useApp();
   const t = evaluationContent[language];
   const w = writingContent[language];
+  const historyPath = localizedPath("/writing/history", language);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [entries, setEntries] = useState<{ evaluations: Evaluation[]; nextPage: number | null } | null>(null);
@@ -81,19 +83,19 @@ export default function WritingHistory({ id }: { id?: string }) {
   function closeResult() {
     setSelectedId(null);
     setDetail(null);
-    if (id) router.replace("/writing/history", { scroll: false });
+    if (id) router.replace(historyPath, { scroll: false });
   }
 
   const date = (value: string) => new Date(value).toLocaleString(language);
   const questionLabel = (entry: Evaluation) => `${w.set} ${setNumbers[entry.setId] ?? "—"} · ${w.question} ${entry.typeSlot}`;
   return <div className="page-container writing-study writing-history">
-    {id && <nav className="writing-pager"><Link href="/writing/history">{t.history}</Link></nav>}
+    {id && <nav className="writing-pager"><Link href={historyPath}>{t.history}</Link></nav>}
     <h1>{t.history}</h1>
     {error && <div role="alert"><p>{t.errors[error] ?? t.errors.default}</p><button className="button writing-secondary" onClick={() => setRevision(value => value + 1)}>{t.check}</button></div>}
     {!error && !entries && <p role="status">{t.loading}</p>}
     {entries && <>
       {entries.evaluations.length === 0 ? <p>{t.empty}</p> : <ul className="writing-history-list">{entries.evaluations.map(entry => <li key={entry.id}>
-        <Link href={`/writing/history/${entry.id}`} prefetch={false} data-navigation-overlay="off"
+        <Link href={`${historyPath}/${entry.id}`} prefetch={false} data-navigation-overlay="off"
           onClick={event => { resultTrigger.current = event.currentTarget; }}
           onNavigate={event => { event.preventDefault(); setDetail(null); setDetailError(""); setSelectedId(entry.id); }}>
           <strong className="writing-history-question">{questionLabel(entry)}</strong>

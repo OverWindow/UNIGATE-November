@@ -255,7 +255,7 @@
   letter-spacing: inherit;
 }
 .inputWrap input::placeholder { color: #667c71; font-size: 16px; font-weight: 400; }
-.hint { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; word-break: keep-all; }
+.hint { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; word-break: var(--ui-word-break, keep-all); }
 .result { text-align: center; }
 .result h2 { margin: 0; font-size: clamp(22px, 4vw, 32px); font-weight: 750; }
 .result p { margin: 6px 0 16px; color: var(--muted); }

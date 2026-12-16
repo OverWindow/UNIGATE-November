@@ -46,6 +46,15 @@ class PasswordManagementTests(AuthClientMixin, TestCase):
         self.assertEqual(response.json(), ACCEPTED)
         return self.deliver.call_args.args[1]
 
+    def test_password_requests_use_selected_site_language(self):
+        reset = self.post(REQUEST, {"purpose": "reset", "email": self.user.email, "language": "zh"})
+        self.assertEqual(reset.status_code, 202)
+        self.assertEqual(self.deliver.call_args.args[2:], ("reset", "zh"))
+        self.client.force_login(self.user)
+        change = self.post(REQUEST, {"purpose": "change", "current_password": PASSWORD, "language": "vi"})
+        self.assertEqual(change.status_code, 202)
+        self.assertEqual(self.deliver.call_args.args[2:], ("change", "vi"))
+
     def test_reset_legacy_address_logs_out_other_sessions_and_requires_login(self):
         get_user_model().objects.filter(pk=self.user.pk).update(email=" Learner@Example.INVALID ")
         other, _ = self.csrf_client()
@@ -241,7 +250,7 @@ class ConcurrentPasswordConfirmationTests(AuthClientMixin, TransactionTestCase):
 class PasswordEmailTests(SimpleTestCase):
     @patch("accounts.email_delivery.send_transactional_email")
     def test_both_purposes_render_localized_fragment_links_without_passwords(self, deliver):
-        for language, prefix in (("ko", ""), ("en", "/en"), ("id", "/id")):
+        for language, prefix in (("ko", ""), ("en", "/en"), ("id", "/id"), ("zh", "/zh"), ("vi", "/vi")):
             subjects = []
             for purpose in ("reset", "change"):
                 with self.subTest(language=language, purpose=purpose):
@@ -252,6 +261,7 @@ class PasswordEmailTests(SimpleTestCase):
                     link = f"https://topiq.example.invalid{prefix}/password/confirm#token=test%3Alink"
                     self.assertIn(link, content["textContent"])
                     self.assertIn(link, content["htmlContent"])
-                    self.assertIn(f'lang="{language}"', content["htmlContent"])
+                    tag_name = "zh-Hans" if language == "zh" else language
+                    self.assertIn(f'lang="{tag_name}"', content["htmlContent"])
                     subjects.append(content["subject"])
             self.assertNotEqual(*subjects)

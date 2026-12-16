@@ -3,6 +3,8 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from config.topiq_languages import LANGUAGES
+
 
 class Exam(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -89,7 +91,7 @@ class ExamAttemptFeedback(models.Model):
     attempt = models.OneToOneField(Attempt, models.CASCADE, primary_key=True, related_name="feedback")
     email = models.EmailField(max_length=254)
     rating = models.PositiveSmallIntegerField()
-    language = models.CharField(max_length=2, choices=[("ko", "한국어"), ("en", "English"), ("id", "Indonesia")])
+    language = models.CharField(max_length=2, choices=LANGUAGES)
     nationality_code = models.CharField(max_length=5)
     birth_year = models.PositiveSmallIntegerField()
     topik_reasons = models.JSONField()

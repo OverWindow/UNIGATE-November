@@ -19,6 +19,14 @@ const copy = {
     title: "Pengaturan huruf", lane: "Jalur", hint: "Setiap huruf memakai tombol sesuai tata letak Korea Dubeolsik. Jika huruf sudah dipakai, kedua huruf akan bertukar tempat.",
     consonants: "Konsonan", vowels: "Vokal", reset: "Pulihkan bawaan", cancel: "Batal", apply: "Terapkan",
   },
+  zh: {
+    title: "字母设置", lane: "轨道", hint: "选择字母后，按键会根据韩语两套式键盘自动调整。选择已在使用的字母时，两个字母会交换位置。",
+    consonants: "辅音", vowels: "元音", reset: "恢复默认设置", cancel: "取消", apply: "应用",
+  },
+  vi: {
+    title: "Cài đặt chữ cái", lane: "Làn", hint: "Khi chọn chữ cái, phím tương ứng sẽ thay đổi theo bàn phím tiếng Hàn Dubeolsik. Nếu chọn chữ đã dùng, hai chữ sẽ đổi chỗ.",
+    consonants: "Phụ âm", vowels: "Nguyên âm", reset: "Khôi phục mặc định", cancel: "Hủy", apply: "Áp dụng",
+  },
 };
 
 type Props = {

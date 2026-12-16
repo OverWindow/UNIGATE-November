@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises";
 import { after, beforeEach, test } from "node:test";
 import ts from "typescript";
 import { setCsrfToken } from "../src/lib/csrf.ts";
+import { examCopy } from "../src/lib/exam/pbt-content.ts";
+import { sentenceOrderCopy } from "../src/lib/exam/sentence-order.ts";
+import { listeningCopy } from "../src/lib/exam/listening.ts";
 
 const originalFetch = globalThis.fetch;
 after(() => { globalThis.fetch = originalFetch; });
@@ -12,6 +15,19 @@ const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.Scri
 const code = compiled.replace('"../csrf"', JSON.stringify(new URL("../src/lib/csrf.ts", import.meta.url).href));
 const api = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
+
+test("Simplified Chinese and Vietnamese cover PBT, IBT, listening and sentence-order instructions", () => {
+  for (const language of ["zh", "vi"]) {
+    for (const format of ["pbt", "ibt"]) {
+      const copy = examCopy(language, format);
+      assert.deepEqual(Object.keys(copy).sort(), Object.keys(examCopy("ko", format)).sort());
+      assert.ok(Object.values(copy).every(value => value.trim()));
+      assert.ok(copy.timedHint.includes(format === "ibt" ? "40" : "70"));
+      assert.ok(listeningCopy[language].estimatedDuration[format].includes(format === "ibt" ? "35" : "60"));
+    }
+    assert.ok(sentenceOrderCopy[language].hint.trim());
+  }
+});
 
 test("list GETs share only in-flight requests for the same viewer, exam format and page", async () => {
   const read = api.createExamReader();

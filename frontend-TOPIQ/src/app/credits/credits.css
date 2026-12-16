@@ -40,7 +40,7 @@
 .payment-notice-heading { margin-bottom: 4px; font-size: 15px; font-weight: 650; }
 .payment-notice-details { margin-block: 10px 20px; }
 .payment-notice-details summary { min-height: 44px; padding-block: 11px; border-radius: 6px; color: #244e9e; font-size: 14px; font-weight: 650; cursor: pointer; }
-.payment-notice-details p { padding: 12px 14px; border-radius: 10px; background: #f4f7fc; word-break: keep-all; overflow-wrap: anywhere; }
+.payment-notice-details p { padding: 12px 14px; border-radius: 10px; background: #f4f7fc; word-break: var(--ui-word-break, keep-all); overflow-wrap: anywhere; }
 .billing-contact-dialog dl { display: grid; gap: 16px; margin: 20px 0 12px; padding: 16px; border-radius: 12px; background: #f4f7fc; }
 .billing-contact-dialog dt { color: #52647e; font-size: 13px; }
 .billing-contact-dialog dd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
@@ -56,7 +56,7 @@
 .credits-info-trigger { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #65728a; cursor: help; }
 .credits-info-trigger:hover, .credits-info-trigger:focus-visible { background: #eaf0fc; color: #315eb7; }
 .credits-info-tooltip { position: absolute; z-index: 10; top: calc(100% - 6px); left: 0; width: min(360px, 100%); padding-top: 12px; }
-.credits-info-tooltip > span { display: block; padding: 12px 14px; border: 1px solid #d5dfef; border-radius: 10px; background: #fff; color: #52647e; box-shadow: 0 6px 20px #2336511a; font-size: 13px; line-height: 1.8; word-break: keep-all; overflow-wrap: anywhere; }
+.credits-info-tooltip > span { display: block; padding: 12px 14px; border: 1px solid #d5dfef; border-radius: 10px; background: #fff; color: #52647e; box-shadow: 0 6px 20px #2336511a; font-size: 13px; line-height: 1.8; word-break: var(--ui-word-break, keep-all); overflow-wrap: anywhere; }
 .credits-transactions-panel { border: 1px solid #dfe6f1; border-radius: 12px; background: #fff; overflow: hidden; }
 .credits-transactions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; column-gap: 24px; margin: 0; padding: 0; list-style: none; }
 .credits-transactions li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; padding: 20px 24px; }

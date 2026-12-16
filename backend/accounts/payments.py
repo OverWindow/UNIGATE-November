@@ -13,6 +13,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
+from config.topiq_languages import LANGUAGES, language_prefix
 from writing.services import expire_for_user
 
 from .analytics import client_id, track_purchase, track_refund
@@ -29,6 +30,11 @@ from .subscriptions import (
 )
 from . import trial_checkout
 from .views import api_response, read_payload
+
+
+PORTAL_RETURN_PAGES = {"plans", "credits"} | {
+    f"{language_prefix(language)}/settings/subscription".lstrip("/") for language in LANGUAGES
+}
 
 
 class PaymentsUnavailable(Exception):
@@ -586,7 +592,7 @@ def billing_portal(request):
     if error is not None:
         return error
     page = data.get("from", "credits")
-    if page not in {"plans", "credits", "settings/subscription", "en/settings/subscription", "id/settings/subscription"}:
+    if page not in PORTAL_RETURN_PAGES:
         return api_response({"error": "invalid_return_page"}, 400)
     try:
         customer_id = stripe_customer_id_for(request.user.pk)

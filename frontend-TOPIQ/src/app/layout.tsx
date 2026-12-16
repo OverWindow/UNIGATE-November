@@ -4,20 +4,24 @@ import NavigationOverlay from "@/components/NavigationOverlay";
 import SiteAnalytics from "@/components/SiteAnalytics";
 import Providers from "./providers";
 import { requestLanguage } from "@/lib/seo";
-import { seoOrigin } from "@/lib/locale-path";
+import { languageTag, seoOrigin } from "@/lib/locale-path";
+import { seoCopy } from "@/lib/seo-content";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(seoOrigin),
-  title: "UNIGATE TOPIQ",
-  description: "TOPIK II 읽기부터 쓰기, 단어장까지. TOPIQ이 준비하는 한국어 학습을 만나보세요.",
-  other: { "google-adsense-account": "ca-pub-3811121767379800" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const language = await requestLanguage();
+  return {
+    metadataBase: new URL(seoOrigin),
+    title: "UNIGATE TOPIQ",
+    description: seoCopy.home[language].description,
+    other: { "google-adsense-account": "ca-pub-3811121767379800" },
+  };
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const language = await requestLanguage();
   return (
-    <html lang={language} data-scroll-behavior="smooth">
+    <html lang={languageTag(language)} data-scroll-behavior="smooth">
       <body>
         <Providers initialLanguage={language}>
           <Suspense fallback={null}><NavigationOverlay /></Suspense>

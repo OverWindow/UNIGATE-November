@@ -144,7 +144,7 @@
   background-repeat: no-repeat;
 }
 .panel h2 { margin: 5px 0 6px; font-size: clamp(23px, 3.6vw, 34px); line-height: 1.15; font-weight: 750; letter-spacing: -.045em; }
-.tip, .summary { margin-block: 6px; color: #d5deed; font-size: 14px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.tip, .summary { margin-block: 6px; color: #d5deed; font-size: 14px; line-height: 1.5; word-break: var(--ui-word-break, keep-all); overflow-wrap: anywhere; }
 .action {
   justify-content: center;
   gap: 8px;

@@ -15,7 +15,7 @@ export default function LearnerSurveyForm({ value, onChange, language, errors, p
       .sort((a, b) => a.label.localeCompare(b.label, language)).concat({ code: "OTHER", label: t.other });
   }, [language, t.other]);
   const year = currentSurveyYear();
-  const levelLabel = (n: number) => n === 0 ? t.noLevel : language === "ko" ? `${n}${t.level}` : `${t.level} ${n}`;
+  const levelLabel = (n: number) => n === 0 ? t.noLevel : language === "ko" || language === "zh" ? `${n}${t.level}` : `${t.level} ${n}`;
   const error = (name: string) => errors.includes(name) ? <p id={`${name}-error`} className="exam-field-error">{t.fieldError}</p> : null;
   const select = (name: "nationalityCode" | "birthYear" | "currentTopikLevel" | "targetTopikLevel", options: {code: string; label: string}[]) => {
     const selected = value[name];

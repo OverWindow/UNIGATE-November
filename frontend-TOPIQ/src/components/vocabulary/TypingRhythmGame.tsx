@@ -37,6 +37,22 @@ const copy = {
     error: "Lagu tidak dapat diputar.", retry: "Coba lagi", ready: "Dengarkan iramanya",
     perfect: "Pas sekali!", early: "Terlalu cepat", late: "Terlalu lambat", miss: "Terlewat",
   },
+  zh: {
+    title: "韩文节奏打字", back: "单词本", start: "开始游戏", loading: "正在加载音乐…",
+    hint: "当下落的字母方块与底部的空框完全重合时，按下对应按键或轻触屏幕上的按键。",
+    score: "得分", combo: "连击", best: "最高连击", hits: "命中音符",
+    pause: "暂停", paused: "已暂停", resume: "继续", done: "演奏结束！", again: "再玩一次",
+    error: "无法播放音乐。", retry: "重试", ready: "听听节拍",
+    perfect: "完美！", early: "稍快", late: "稍慢", miss: "错过了",
+  },
+  vi: {
+    title: "Gõ Hangul theo nhịp", back: "Sổ từ vựng", start: "Bắt đầu", loading: "Đang tải nhạc…",
+    hint: "Khi ô chữ rơi xuống vừa khớp với khung trống bên dưới, hãy nhấn phím tương ứng hoặc chạm vào ô phím trên màn hình.",
+    score: "Điểm", combo: "Combo", best: "Combo cao nhất", hits: "Nốt trúng",
+    pause: "Tạm dừng", paused: "Đã tạm dừng", resume: "Tiếp tục", done: "Hết bài!", again: "Chơi lại",
+    error: "Không phát được nhạc.", retry: "Thử lại", ready: "Lắng nghe nhịp",
+    perfect: "Chuẩn!", early: "Hơi sớm", late: "Hơi muộn", miss: "Trượt",
+  },
 };
 
 type Phase = "ready" | "loading" | "playing" | "paused" | "done" | "error";

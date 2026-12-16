@@ -39,6 +39,28 @@ const content = {
     dictionary: "Arti kata dalam contoh berasal dari data unduhan Korean Basic Dictionary milik National Institute of Korean Language, disusun per makna dengan normalisasi Unicode kata utama dan penghapusan spasi di awal dan akhir.",
     terms: "Ketentuan CC BY-SA 2.0 KR", libraries: "Perangkat lunak", more: "Lihat pemberitahuan komponen",
   },
+  zh: {
+    title: "开源许可证", intro: "以下列出了 TOPIQ 使用的软件和词典数据的来源及使用条件。您可以通过各项链接查阅声明原文。",
+    dataTitle: "Garu 与词典数据", source: "项目源码", notices: "许可证和版权声明原文", bundled: "Next.js 所含组件的声明",
+    engine: "Garu 引擎和软件包代码版权所有 © 2026 Yongjin Cho。采用 Apache License 2.0。",
+    model: "TOPIQ 使用未经修改的 Garu 0.13.0 引擎和模型文件。Garu 所含的词典数据适用以下各来源的使用条件。",
+    mecab: "mecab-ko-dic 来自 Eunjeon 项目、Yongwoon Lee、Yungho Yu 及其他贡献者。采用 Apache-2.0。",
+    nikl: "《韩国语基础词典》由韩国国立国语院编纂。《Urimalsaem》来自韩国国立国语院及原文列明的贡献者。采用 CC BY-SA 2.0 KR。",
+    changes: "下方的 models/NOTICE.md 和 bulk-provenance.json 保留了 Garu 对词典数据的筛选、规范化、修改及各项来源记录。分发上述 CC 许可数据的改编作品时，须遵守“相同方式共享”条款。",
+    dictionary: "例句中的词义来自韩国国立国语院提供下载的《韩国语基础词典》数据。我们按义项整理数据，对词头进行了 Unicode 规范化，并去除了首尾空格。",
+    terms: "CC BY-SA 2.0 KR 使用条款", libraries: "软件", more: "查看所含声明",
+  },
+  vi: {
+    title: "Giấy phép nguồn mở", intro: "Dưới đây là nguồn và điều kiện sử dụng phần mềm, dữ liệu từ điển trên TOPIQ. Bạn có thể xem thông báo gốc qua liên kết ở từng mục.",
+    dataTitle: "Garu và dữ liệu từ điển", source: "Mã nguồn dự án", notices: "Giấy phép và thông báo bản quyền gốc", bundled: "Thông báo về các thành phần đi kèm Next.js",
+    engine: "Bản quyền công cụ và mã gói Garu © 2026 thuộc về Yongjin Cho. Áp dụng Apache License 2.0.",
+    model: "TOPIQ sử dụng nguyên trạng công cụ và các tệp mô hình Garu 0.13.0. Dữ liệu từ điển đi kèm Garu tuân theo điều kiện của từng nguồn dưới đây.",
+    mecab: "mecab-ko-dic của dự án Eunjeon, Yongwoon Lee, Yungho Yu và các cộng tác viên. Áp dụng Apache-2.0.",
+    nikl: "Từ điển tiếng Hàn cơ sở của Viện Quốc ngữ Quốc gia Hàn Quốc. Urimalsaem của Viện Quốc ngữ Quốc gia Hàn Quốc và các cộng tác viên được ghi tên trong tài liệu gốc. Áp dụng CC BY-SA 2.0 KR.",
+    changes: "Các tệp models/NOTICE.md và bulk-provenance.json bên dưới lưu hồ sơ về việc Garu chọn lọc, chuẩn hóa, chỉnh sửa dữ liệu từ điển và ghi nhận từng nguồn. Khi phân phối bản sửa đổi của dữ liệu có giấy phép CC này, bạn phải tuân thủ điều kiện Chia sẻ tương tự (ShareAlike).",
+    dictionary: "Nghĩa của từ trong câu ví dụ dựa trên dữ liệu tải xuống từ Từ điển tiếng Hàn cơ sở của Viện Quốc ngữ Quốc gia Hàn Quốc. Chúng tôi đã sắp xếp dữ liệu theo từng nghĩa, chuẩn hóa Unicode và loại bỏ khoảng trắng ở hai đầu mỗi mục từ.",
+    terms: "Điều kiện sử dụng CC BY-SA 2.0 KR", libraries: "Phần mềm", more: "Xem các thông báo đi kèm",
+  },
 };
 
 export default function OpenSourceLicenses({ entries, bundled }: { entries: Entry[]; bundled: Document[] }) {

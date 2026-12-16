@@ -6,10 +6,11 @@ from django.core import signing
 from django.core.exceptions import ValidationError
 from django.views.decorators.debug import sensitive_variables
 
+from config.topiq_languages import LANGUAGES
+
 
 TOKEN_SALT = "topiq.signup-email.v1"
 TOKEN_MAX_AGE = 15 * 60
-LANGUAGES = {"ko", "en", "id"}
 
 
 def safe_return_path(value):
@@ -18,9 +19,9 @@ def safe_return_path(value):
     if value.startswith("//") or "\\" in value or any(ord(char) < 32 for char in value):
         return "/"
     parsed = urlsplit(value)
-    auth_page = re.match(
-        r"^/(?:(?:en|id)/)?(?:login|signup|verify-email|forgot-password|password/confirm)(?:/|$)", parsed.path
-    )
+    prefix, _, rest = parsed.path[1:].partition("/")
+    path = f"/{rest}" if prefix in LANGUAGES else parsed.path
+    auth_page = re.match(r"^/(?:login|signup|verify-email|forgot-password|password/confirm)(?:/|$)", path)
     if parsed.netloc or auth_page:
         return "/"
     return value

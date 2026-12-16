@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { languageTag } from "@/lib/locale-path";
 import type { Language } from "@/lib/landing-content";
 import type { WritingMaterial as Material } from "@/lib/writing/writing-api";
 import { writingContent } from "@/lib/writing/writing-content";
@@ -9,11 +10,12 @@ const format = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 });
 export default function WritingMaterial({ material, language }: { material: Material; language: Language }) {
   const titleId = useId();
   const t = writingContent[language];
+  const lang = languageTag(language);
   const seriesList = material.series ?? [];
   const categories = material.categories ?? [];
   if (material.kind === "table") return <figure className="writing-material" aria-labelledby={titleId}>
     <figcaption id={titleId}>{material.title}</figcaption>
-    {material.unit && <p className="writing-unit">{t.unit}: {material.unit}</p>}
+    {material.unit && <p className="writing-unit"><span lang={lang}>{t.unit}: </span>{material.unit}</p>}
     <div className="writing-data writing-table-scroll" tabIndex={0} role="region" aria-label={material.title}><table>
       <thead><tr>{material.columns?.map((column, index) => <th scope="col" key={index}>{column}</th>)}</tr></thead>
       <tbody>{material.rows?.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column}>{cell}</td>)}</tr>)}</tbody>
@@ -31,7 +33,7 @@ export default function WritingMaterial({ material, language }: { material: Mate
 
   return <figure className="writing-material" aria-labelledby={titleId}>
     <figcaption id={titleId}>{material.title}</figcaption>
-    {material.unit && <p className="writing-unit"><span lang={language}>{t.unit}: </span>{material.unit}</p>}
+    {material.unit && <p className="writing-unit"><span lang={lang}>{t.unit}: </span>{material.unit}</p>}
     <div className="writing-chart-scroll" tabIndex={0} role="region" aria-label={material.title}>
       <svg className="writing-chart" viewBox={`0 0 ${width} 285`} role="img" aria-labelledby={`${titleId}-chart`}>
         <title id={`${titleId}-chart`}>{material.title}{material.unit ? ` (${material.unit})` : ""}</title>
@@ -66,10 +68,10 @@ export default function WritingMaterial({ material, language }: { material: Mate
     <ul className="writing-legend">{seriesList.map((series, index) => <li key={index}>
       <span aria-hidden="true" style={{ backgroundColor: colors[index % colors.length] }} />{series.label}
     </li>)}</ul>
-    <details className="writing-data"><summary lang={language}>{t.data}</summary>
+    <details className="writing-data"><summary lang={lang}>{t.data}</summary>
       <div className="writing-table-scroll"><table>
         <caption>{material.title}{material.unit ? ` (${material.unit})` : ""}</caption>
-        <thead><tr><th scope="col" lang={language}>{t.category}</th>{seriesList.map((series, index) => <th scope="col" key={index}>{series.label}</th>)}</tr></thead>
+        <thead><tr><th scope="col" lang={lang}>{t.category}</th>{seriesList.map((series, index) => <th scope="col" key={index}>{series.label}</th>)}</tr></thead>
         <tbody>{categories.map((category, index) => <tr key={index}><th scope="row">{category}</th>
           {seriesList.map((series, seriesIndex) => <td key={seriesIndex}>{series.values[index]}</td>)}
         </tr>)}</tbody>

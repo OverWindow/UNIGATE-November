@@ -30,4 +30,16 @@ export const sentenceOrderCopy: Record<Language, {
     returnSentence: "Kembalikan kalimat terpilih", allPlaced: "Semua kalimat telah ditempatkan. Seret kalimat kembali ke sini untuk mengembalikannya.",
     selected: "Kalimat terpilih", partial: "Belum dijawab · urutan belum lengkap",
   },
+  zh: {
+    answer: "答题区", bank: "待选句子", empty: "将句子拖到此处",
+    hint: "可将句子拖到答题框中，也可先选句子再选答题框。移到已有句子的框中时，两个句子会交换位置。",
+    returnSentence: "放回所选句子", allPlaced: "所有句子已放好。可将句子拖回此处。",
+    selected: "所选句子", partial: "未作答 · 排序未完成",
+  },
+  vi: {
+    answer: "Thứ tự trả lời", bank: "Các câu cho sẵn", empty: "Kéo câu vào đây",
+    hint: "Kéo câu vào ô trả lời hoặc chọn câu rồi chọn ô. Nếu ô đã có câu, hai câu sẽ đổi chỗ.",
+    returnSentence: "Trả câu đã chọn về chỗ cũ", allPlaced: "Đã xếp hết các câu. Bạn có thể kéo câu về đây để bỏ chọn.",
+    selected: "Câu đã chọn", partial: "Chưa trả lời · Chưa xếp xong",
+  },
 };

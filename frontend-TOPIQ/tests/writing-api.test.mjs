@@ -44,8 +44,8 @@ test("credit checkout retries CSRF with the same attempt and quoted Price ID", a
   assert.equal(order.status, "pending");
 });
 
-test("evaluation sends original answers and retries only a rejected CSRF request", async () => {
-  const payload = { id: "synthetic-id", setId: "synthetic-set", typeSlot: 51, answer: { a: " \r\n원문 ", b: "" }, priceVersion: "v1", feedbackLanguage: "id" };
+for (const feedbackLanguage of ["id", "zh", "vi"]) test(`evaluation preserves original answers and ${feedbackLanguage} on CSRF retry`, async () => {
+  const payload = { id: "synthetic-id", setId: "synthetic-set", typeSlot: 51, answer: { a: " \r\n원문 ", b: "" }, priceVersion: "v1", feedbackLanguage };
   const calls = [];
   let csrf = 0, posts = 0;
   globalThis.fetch = async (path, options) => {

@@ -33,6 +33,7 @@ const { default: WritingAccess } = await import(await compile("../src/components
   "next/navigation": contextUrl,
   "lucide-react": dataUrl("export const Lock = () => null;"),
   "@/app/providers": contextUrl,
+  "@/lib/locale-path": new URL("../src/lib/locale-path.ts", import.meta.url).href,
   "@/lib/writing/writing-content": copyUrl,
 }));
 
@@ -42,7 +43,7 @@ function render(path, changes = {}) {
 }
 
 test("the writing catalog is public even while session detection is loading or unavailable", () => {
-  for (const path of ["/writing", "/writing/"]) {
+  for (const path of ["/writing", "/writing/", "/zh/writing", "/vi/writing/"]) {
     for (const status of ["anonymous", "loading", "error"]) {
       assert.ok(render(path, { status }).includes("PAGE_CONTENT"));
     }
@@ -51,12 +52,15 @@ test("the writing catalog is public even while session detection is loading or u
 
 test("guest set pages show a localized lock and sign-in return link without rendering the questions", () => {
   const path = "/writing/sets/00000000-0000-0000-0000-000000000001";
-  for (const language of ["ko", "en", "id"]) {
-    const html = render(path, { language });
-    assert.ok(!html.includes("PAGE_CONTENT"));
-    assert.ok(html.includes(writingContent[language].lockedTitle));
-    assert.ok(html.includes(writingContent[language].loginRequired));
-    assert.ok(html.includes(`/login?next=${encodeURIComponent(path)}`));
+  for (const language of ["ko", "en", "id", "zh", "vi"]) {
+    const prefix = language === "ko" ? "" : `/${language}`;
+    for (const pathname of [path, prefix + path]) {
+      const html = render(pathname, { language });
+      assert.ok(!html.includes("PAGE_CONTENT"));
+      assert.ok(html.includes(writingContent[language].lockedTitle));
+      assert.ok(html.includes(writingContent[language].loginRequired));
+      assert.ok(html.includes(`href="${prefix}/login?next=${encodeURIComponent(prefix + path)}"`));
+    }
   }
 });
 
@@ -71,7 +75,7 @@ test("evaluation history and unresolved private sessions stay behind the login g
 });
 
 test("purchase explanations do not advertise an evaluation count in any supported language", () => {
-  for (const language of ["ko", "en", "id"]) {
+  for (const language of ["ko", "en", "id", "zh", "vi"]) {
     assert.ok(!/20|\{limit\}/.test(writingContent[language].unlockNote));
   }
 });

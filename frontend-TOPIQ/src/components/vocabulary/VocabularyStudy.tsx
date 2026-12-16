@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createExampleAnalyzer } from "@/lib/vocabulary/vocabulary-analysis";
 import { useApp } from "@/app/providers";
 import { VocabularyError, vocabularyRequest, type MeaningLanguage, type VocabularyDetail } from "@/lib/vocabulary/vocabulary-api";
-import { vocabularyContent } from "@/lib/vocabulary/vocabulary-content";
+import { defaultMeaningLanguage, vocabularyContent } from "@/lib/vocabulary/vocabulary-content";
 import { localizedPath } from "@/lib/locale-path";
 import VocabularyAudio from "./VocabularyAudio";
 import VocabularyExample from "./VocabularyExample";
@@ -20,7 +20,8 @@ export default function VocabularyStudy({ id }: { id: string }) {
   const [revision, setRevision] = useState(0);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
-  const [meaningLanguage, setMeaningLanguage] = useState<MeaningLanguage>("en");
+  const [selectedLanguage, setSelectedLanguage] = useState<MeaningLanguage | null>(null);
+  const meaningLanguage = selectedLanguage ?? defaultMeaningLanguage(language);
   const [listOpen, setListOpen] = useState(false);
   const analyzer = useRef<ReturnType<typeof createExampleAnalyzer> | null>(null);
   const cardColumn = useRef<HTMLDivElement>(null);
@@ -97,7 +98,7 @@ export default function VocabularyStudy({ id }: { id: string }) {
         <div ref={cardColumn} className="vocabulary-card-column">
           <div className="vocabulary-toolbar">
             <p aria-live="polite">{t.currentWord} <strong>{index + 1} / {data.wordCount}</strong></p>
-            <label>{t.meaningLanguage}<select value={meaningLanguage} onChange={event => setMeaningLanguage(event.target.value as MeaningLanguage)}>
+            <label>{t.meaningLanguage}<select value={meaningLanguage} onChange={event => setSelectedLanguage(event.target.value as MeaningLanguage)}>
               <option value="en" lang="en">English</option><option value="vi" lang="vi">Tiếng Việt</option><option value="ja" lang="ja">日本語</option>
               <option value="zh-Hans" lang="zh-Hans">中文（简体）</option><option value="id" lang="id">Bahasa Indonesia</option>
             </select></label>
@@ -112,7 +113,7 @@ export default function VocabularyStudy({ id }: { id: string }) {
               <div ref={meaningRegion} id="vocabulary-meaning" className={`vocabulary-meaning-region${revealed ? " is-open" : ""}`}
                 role="region" aria-label={t.showMeaning} tabIndex={-1} aria-hidden={!revealed} inert={!revealed}>
                 <p className="vocabulary-definition"><span className="vocabulary-definition-label">{t.meaning} :</span>
-                  <span lang={meaning ? meaningLanguage : language}>{meaning || t.missingMeaning}</span></p>
+                  <span lang={meaning ? meaningLanguage : undefined}>{meaning || t.missingMeaning}</span></p>
                 <div className="vocabulary-example">
                   {revealed ? <VocabularyExample key={`${word.id}:${word.exampleKorean}`} wordId={word.id} text={word.exampleKorean}
                     analyzer={analyzer.current!} meaningLanguage={meaningLanguage} reload={() => setRevision(value => value + 1)} /> : <p lang="ko">{word.exampleKorean}</p>}

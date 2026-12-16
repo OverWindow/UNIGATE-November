@@ -9,6 +9,8 @@ const copy = {
   ko: { play: "재생", pause: "일시정지", seek: "재생 위치", mute: "음소거", unmute: "음소거 해제", fullscreen: "전체화면", exitFullscreen: "전체화면 닫기", loadError: "영상을 재생할 수 없습니다. 다시 시도해 주세요.", fullscreenError: "전체화면을 열 수 없습니다." },
   en: { play: "Play", pause: "Pause", seek: "Playback position", mute: "Mute", unmute: "Unmute", fullscreen: "Fullscreen", exitFullscreen: "Exit fullscreen", loadError: "The video could not play. Please try again.", fullscreenError: "Fullscreen could not open." },
   id: { play: "Putar", pause: "Jeda", seek: "Posisi pemutaran", mute: "Bisukan", unmute: "Aktifkan suara", fullscreen: "Layar penuh", exitFullscreen: "Keluar dari layar penuh", loadError: "Video tidak dapat diputar. Silakan coba lagi.", fullscreenError: "Layar penuh tidak dapat dibuka." },
+  zh: { play: "播放", pause: "暂停", seek: "播放进度", mute: "静音", unmute: "取消静音", fullscreen: "全屏", exitFullscreen: "退出全屏", loadError: "无法播放视频，请重试。", fullscreenError: "无法进入全屏模式。" },
+  vi: { play: "Phát", pause: "Tạm dừng", seek: "Vị trí phát", mute: "Tắt tiếng", unmute: "Bật tiếng", fullscreen: "Toàn màn hình", exitFullscreen: "Thoát toàn màn hình", loadError: "Không thể phát video. Vui lòng thử lại.", fullscreenError: "Không thể mở chế độ toàn màn hình." },
 };
 
 function formatTime(seconds: number) {

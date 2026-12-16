@@ -677,6 +677,8 @@ class CreditPurchaseTests(TestCase):
         self.assertEqual(post({"customer": "cus_fixture_other"}).status_code, 400)
         self.assertEqual(post({"return_url": "https://example.invalid"}).status_code, 400)
         self.assertEqual(post({"from": "settings/other"}).status_code, 400)
+        self.assertEqual(post({"from": "zh/settings/other"}).status_code, 400)
+        self.assertEqual(post({"from": "vi/settings/subscription?next=elsewhere"}).status_code, 400)
         self.assertEqual(post({}).json(), {"portalUrl": None})
         self.customers.create.assert_not_called()
         self.portals.create.assert_not_called()
@@ -691,7 +693,8 @@ class CreditPurchaseTests(TestCase):
             self.assertEqual(response.json(), {"portalUrl": self.portals.create.return_value.url})
             self.assertIn("no-store", response["Cache-Control"])
             self.portals.create.assert_called_with({"customer": customer, "return_url": "https://topiq.example.invalid/credits"})
-        for page in ("settings/subscription", "en/settings/subscription", "id/settings/subscription"):
+        for prefix in ("", "en/", "id/", "zh/", "vi/"):
+            page = f"{prefix}settings/subscription"
             self.assertEqual(post({"from": page}).status_code, 200)
             self.portals.create.assert_called_with({"customer": "cus_fixture_other", "return_url": f"https://topiq.example.invalid/{page}"})
         self.portals.create.side_effect = stripe.APIConnectionError("fixture portal unavailable")

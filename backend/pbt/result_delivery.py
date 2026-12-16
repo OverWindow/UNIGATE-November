@@ -11,6 +11,8 @@ from django.utils.crypto import constant_time_compare
 from django.views.decorators.debug import sensitive_variables
 
 from accounts.email_delivery import send_transactional_email
+from config.topiq_languages import language_prefix, language_tag
+
 from .models import ExamAttemptFeedback
 
 
@@ -48,6 +50,28 @@ MAIL_COPY = {
         "fallback": "Tombol tidak berfungsi? Salin alamat di bawah dan buka di browser Anda.",
         "ignore": "Abaikan email ini jika Anda tidak memintanya.",
         "modes": {"practice": "Latihan", "timed": "Simulasi"},
+    },
+    "zh": {
+        "subject": "您的模拟考试成绩已公布",
+        "greeting": "辛苦了！", "heading": "现在可以查看成绩了。",
+        "body": "查看分数、每道题的正确答案和解析，为下一步学习做好准备。",
+        "exam": "您参加的考试", "button": "查看我的成绩",
+        "expiry_title": "链接有效期为7天",
+        "expiry": "申请重新发送邮件后，原链接将失效。请使用最新邮件中的链接。",
+        "fallback": "按钮无法使用？请复制以下地址并在浏览器中打开。",
+        "ignore": "如果您没有发起此请求，请忽略这封邮件。",
+        "modes": {"practice": "练习", "timed": "限时模拟"},
+    },
+    "vi": {
+        "subject": "Đã có kết quả thi thử của bạn",
+        "greeting": "Bạn đã hoàn thành bài thi!", "heading": "Kết quả của bạn đã sẵn sàng.",
+        "body": "Hãy xem điểm số, đáp án và lời giải cho từng câu để chuẩn bị cho buổi học tiếp theo.",
+        "exam": "BÀI THI CỦA BẠN", "button": "Xem kết quả của tôi",
+        "expiry_title": "Liên kết có hiệu lực trong 7 ngày",
+        "expiry": "Khi bạn yêu cầu gửi lại email, liên kết cũ sẽ hết hiệu lực. Hãy dùng liên kết trong email mới nhất.",
+        "fallback": "Nếu nút không hoạt động, hãy sao chép địa chỉ dưới đây và mở trong trình duyệt.",
+        "ignore": "Nếu bạn không gửi yêu cầu này, hãy bỏ qua email này.",
+        "modes": {"practice": "Luyện tập", "timed": "Thi thử"},
     },
 }
 
@@ -95,10 +119,12 @@ def feedback_state(attempt):
 def build_result_email(attempt, token, language):
     copy = MAIL_COPY[language]
     text = {key: escape(value) for key, value in copy.items() if isinstance(value, str)}
-    link = f"{settings.TOPIQ_PUBLIC_URL}/{attempt.exam_format}/attempts/{attempt.pk}/result#token={quote(token, safe='')}"
+    path = f"{language_prefix(language)}/{attempt.exam_format}/attempts/{attempt.pk}/result"
+    link = f"{settings.TOPIQ_PUBLIC_URL}{path}#token={quote(token, safe='')}"
     href = escape(link, quote=True)
     logo = escape(f"{settings.TOPIQ_PUBLIC_URL}/brand/topiq-logo.png", quote=True)
     details = copy["modes"].get(attempt.mode, "")
+    word_break = "normal" if language == "zh" else "keep-all"
     title = attempt.title
     match = re.fullmatch(r"TOPIK II PBT ([1-9]\d*)", title) if language == "ko" and attempt.exam_format == "pbt" else None
     if match and attempt.section in ("reading", "listening"):
@@ -108,7 +134,7 @@ def build_result_email(attempt, token, language):
              f"{copy['expiry_title']}\n{copy['expiry']}\n\n{copy['ignore']}")
     # Tables and inline styles keep the main layout independent of embedded CSS support.
     html = f'''<!doctype html>
-<html lang="{language}">
+<html lang="{language_tag(language)}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{text['subject']}</title></head>
 <body style="margin:0;padding:0;background-color:#F3F6FB;-webkit-text-size-adjust:100%;">
 <div style="display:none;font-size:1px;line-height:1px;color:#F3F6FB;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{text['body']}</div>
@@ -122,8 +148,8 @@ def build_result_email(attempt, token, language):
 <tr><td bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:1px solid #DEE6F2;border-radius:18px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;">
   <tr><td style="padding:32px 28px 28px;">
-    <h1 style="margin:0 0 18px;color:#182D50;font-size:27px;font-weight:bold;letter-spacing:-0.6px;line-height:1.45;word-break:keep-all;">{text['greeting']}<br>{text['heading']}</h1>
-    <p style="margin:0 0 26px;color:#5C6B82;font-size:15px;line-height:1.85;word-break:keep-all;">{text['body']}</p>
+    <h1 style="margin:0 0 18px;color:#182D50;font-size:27px;font-weight:bold;letter-spacing:-0.6px;line-height:1.45;word-break:{word_break};">{text['greeting']}<br>{text['heading']}</h1>
+    <p style="margin:0 0 26px;color:#5C6B82;font-size:15px;line-height:1.85;word-break:{word_break};">{text['body']}</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F5F7FB" style="width:100%;table-layout:fixed;background-color:#F5F7FB;border:1px solid #E5EAF2;border-radius:12px;">
     <tr><td style="padding:20px;">
       <p style="margin:0 0 9px;color:#6B7A91;font-size:11px;font-weight:bold;letter-spacing:0.6px;line-height:18px;">{text['exam']}</p>

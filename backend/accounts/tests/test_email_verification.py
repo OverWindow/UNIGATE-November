@@ -100,6 +100,20 @@ class EmailVerificationApiTests(AuthClientMixin, TestCase):
         self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
         self.assertEqual(set(connection.introspection.table_names()), tables)
 
+    @patch("accounts.views.send_verification_email")
+    def test_verification_restores_language_and_localized_destination(self, deliver):
+        for language in ("zh", "vi"):
+            path = f"/{language}/vocabulary"
+            response = self.post("/api/auth/email/send/", {
+                "email": f"{language}@example.invalid", "language": language, "next": path,
+            })
+            self.assertEqual(response.status_code, 202)
+            _, token, sent_language = deliver.call_args.args
+            self.assertEqual(sent_language, language)
+            verified = self.post("/api/auth/email/verify/", {"token": token}).json()
+            self.assertEqual(verified["language"], language)
+            self.assertEqual(verified["next"], path)
+
     def test_signup_cannot_bypass_verification_or_change_verified_email(self):
         for proof in ("", "forged", make_verification_token("other@example.invalid")):
             response = self.post("/api/auth/signup/", self.payload(verification_token=proof))
@@ -164,7 +178,8 @@ class EmailVerificationApiTests(AuthClientMixin, TestCase):
             self.assertEqual(self.post(path, {"extra": "field"}).status_code, 400)
         self.assertEqual(self.post("/api/auth/email/send/", {"email": "bad"}).status_code, 400)
         self.assertEqual(self.post("/api/auth/email/send/", {"email": "valid@example.invalid", "language": "xx"}).status_code, 400)
-        for path in ("//evil.example", "/\\evil.example", "/verify-email#token=bad", "/login", "/\npath"):
+        for path in ("//evil.example", "/\\evil.example", "/verify-email#token=bad", "/login", "/\npath",
+                     "/zh/verify-email", "/vi/password/confirm", "/en/login", "/id/signup"):
             response = self.post("/api/auth/email/verify/", {"token": make_verification_token("valid@example.invalid", next_path=path)})
             self.assertEqual(response.json()["next"], "/")
         deliver.assert_not_called()
@@ -174,9 +189,9 @@ class EmailVerificationApiTests(AuthClientMixin, TestCase):
                    BREVO_SENDER_NAME="TOPIQ", TOPIQ_PUBLIC_URL="https://topiq.example.invalid")
 class BrevoDeliveryTests(SimpleTestCase):
     @patch("accounts.email_delivery.urlopen")
-    def test_brevo_payload_timeout_message_id_and_three_languages(self, send):
+    def test_brevo_payload_timeout_message_id_and_localized_links(self, send):
         send.return_value.__enter__.return_value.read.return_value = b'{"messageId":"synthetic-message"}'
-        for language in ("ko", "en", "id"):
+        for language in ("ko", "en", "id", "zh", "vi"):
             send_verification_email("learner@example.invalid", "synthetic-token", language)
             request = send.call_args.args[0]
             body = json.loads(request.data)
@@ -186,7 +201,12 @@ class BrevoDeliveryTests(SimpleTestCase):
             self.assertEqual(send.call_args.kwargs["timeout"], 10)
             self.assertEqual(body["to"], [{"email": "learner@example.invalid", "contactPixelTrackingConsent": False}])
             self.assertEqual(body["tags"], ["topiq-email-verification"])
-            self.assertIn("/verify-email#token=synthetic-token", body["textContent"])
+            prefix = "" if language == "ko" else f"/{language}"
+            link = f"https://topiq.example.invalid{prefix}/verify-email#token=synthetic-token"
+            self.assertIn(link, body["textContent"])
+            self.assertIn(link, body["htmlContent"])
+            tag = "zh-Hans" if language == "zh" else language
+            self.assertIn(f'lang="{tag}"', body["htmlContent"])
             self.assertNotIn("synthetic-api-key", body["htmlContent"])
 
     @patch("accounts.email_delivery.urlopen")

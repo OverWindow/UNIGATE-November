@@ -16,6 +16,16 @@ export const demoContent = {
     billing: "Pembayaran, langganan, dan pengembalian dana tidak tersedia untuk akun demo.",
     password: "Hanya administrator yang dapat mengubah kata sandi akun demo.",
   },
+  zh: {
+    expires: "演示账号到期时间",
+    billing: "演示账号无法付款、订阅或申请退款。",
+    password: "只有管理员可以更改演示账号的密码。",
+  },
+  vi: {
+    expires: "Tài khoản demo hết hạn",
+    billing: "Tài khoản demo không thể thanh toán, đăng ký gói hoặc yêu cầu hoàn tiền.",
+    password: "Chỉ quản trị viên mới có thể đổi mật khẩu của tài khoản demo.",
+  },
 };
 
 export function demoExpiry(language: Language, value: string) {

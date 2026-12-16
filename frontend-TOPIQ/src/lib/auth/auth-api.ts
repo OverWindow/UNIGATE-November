@@ -1,5 +1,5 @@
 import { setCsrfToken, withCsrfToken } from "../csrf";
-import type { Language } from "../landing-content";
+import { isLanguage, unlocalizedPath, type Language } from "@/lib/locale-path";
 import type { SurveyInput } from "../learner-survey";
 
 export interface AuthUser {
@@ -203,9 +203,9 @@ export async function sendEmailVerification(email: string, language: Language, n
 export async function verifyEmail(token: string): Promise<VerifiedEmail> {
   const data = await post("/api/auth/email/verify/", { token });
   if (!data || typeof data.email !== "string" || typeof data.expiresAt !== "number" ||
-      !Number.isFinite(data.expiresAt) || !["ko", "en", "id"].includes(String(data.language)) ||
+      !Number.isFinite(data.expiresAt) || !isLanguage(data.language) ||
       typeof data.next !== "string") throw new AuthError("server_error");
-  return { email: data.email, token, language: data.language as Language,
+  return { email: data.email, token, language: data.language,
     next: safeReturnPath(data.next), expiresAt: data.expiresAt,
     ...(typeof data.googleFlow === "string" && { googleFlow: data.googleFlow }) };
 }
@@ -219,8 +219,9 @@ export function safeReturnPath(value: string | null): string {
   if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\") ||
       [...value].some(character => character.charCodeAt(0) < 32)) return "/";
   const parsed = new URL(value, "https://topiq.unigate.kr");
-  if (parsed.origin !== "https://topiq.unigate.kr" || parsed.pathname.startsWith("//") ||
-      /^\/(?:(?:en|id)\/)?(login|signup|verify-email|forgot-password|password\/confirm)(\/|$)/.test(parsed.pathname)) return "/";
+  const path = unlocalizedPath(parsed.pathname);
+  if (parsed.origin !== "https://topiq.unigate.kr" || path.startsWith("//") ||
+      /^\/(login|signup|verify-email|forgot-password|password\/confirm)(\/|$)/.test(path)) return "/";
   return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 

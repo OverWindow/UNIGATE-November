@@ -49,7 +49,7 @@ export default function LandingPage() {
               <p className={styles.description}>{t.hero.description}</p>
               <Link className={`button ${styles.heroAction}`} href={localizedPath("/pbt", language)}>{t.hero.action}</Link>
             </div>
-            <LandingCharacter />
+            <LandingCharacter label={t.hero.character} />
           </div>
           <section className={styles.filmSection} aria-labelledby="product-film-title">
             <div className={styles.container}>

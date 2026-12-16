@@ -17,7 +17,7 @@ class SignupSurveyTests(AuthClientMixin, TestCase):
         self.client, self.token = self.csrf_client()
 
     def test_signup_records_verified_user_and_normalized_survey_in_each_language(self):
-        for language in ("ko", "en", "id"):
+        for language in ("ko", "en", "id", "zh", "vi"):
             client, token = self.csrf_client()
             response = self.post("/api/auth/signup/", self.payload(f"{language}@example.invalid", language=language,
                 survey=signup_survey_input(topikReasons=["other", "employment"], topikReasonOther="  Study  ",

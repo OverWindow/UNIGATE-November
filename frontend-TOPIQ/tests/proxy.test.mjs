@@ -3,8 +3,42 @@ import { test } from "node:test";
 import { NextRequest } from "next/server.js";
 import referenceInfo from "next/dist/shared/lib/server-reference-info.js";
 import { proxy } from "../src/proxy.ts";
+import { alternateUrls, languageTag, localizedPath, unlocalizedPath, isPasswordConfirmPath } from "../src/lib/locale-path.ts";
 
 const origin = "https://topiq.test";
+
+test("language rewrites preserve the original loopback origin and navigation query", () => {
+  const url = "http://127.0.0.1:3001/vi/plans?_rsc=fixture";
+  const { nextUrl, headers, method } = new NextRequest(url);
+  const response = proxy({ nextUrl, url, headers, method });
+  assert.equal(response.headers.get("x-middleware-rewrite"), "http://127.0.0.1:3001/plans?_rsc=fixture");
+  assert.equal(response.headers.get("x-middleware-request-x-topiq-locale"), "vi");
+});
+
+test("localized page links, crawler rules and SEO alternates match the proxy for all five languages", () => {
+  const urls = alternateUrls("/plans");
+  assert.deepEqual(Object.keys(urls), ["ko-KR", "en", "id", "zh-Hans", "vi"]);
+  for (const code of ["ko", "en", "id", "zh", "vi"]) {
+    const prefix = code === "ko" ? "" : "/" + code;
+    assert.equal(languageTag(code), code === "zh" ? "zh-Hans" : code);
+    assert.equal(new URL(urls[code === "ko" ? "ko-KR" : languageTag(code)]).pathname, prefix + "/plans");
+    assert.ok(isPasswordConfirmPath(prefix + "/password/confirm/"));
+    for (const path of ["/", "/plans", "/vocabulary/sets/2"]) {
+      const translated = localizedPath(path, code);
+      assert.equal(unlocalizedPath(translated), path);
+      const response = proxy(new NextRequest(origin + translated + "?page=1"));
+      assert.equal(response.headers.get("x-middleware-request-x-topiq-locale"), code);
+      if (prefix) assert.equal(response.headers.get("x-middleware-rewrite"), origin + path + "?page=1");
+    }
+    const crawler = proxy(new NextRequest(origin + prefix + "/signup", { headers: { "user-agent": "meta-externalagent/1.1" } }));
+    assert.equal(crawler.status, 403);
+  }
+  assert.equal(unlocalizedPath("/vi?tab=1#intro"), "/?tab=1#intro");
+  for (const path of ["/video", "/zh-Hans", "/identifier"]) {
+    assert.equal(unlocalizedPath(path), path);
+    assert.equal(proxy(new NextRequest(origin + path)).headers.get("x-middleware-request-x-topiq-locale"), "ko");
+  }
+});
 
 test("malformed action POSTs return 400 and emit only one safe summary per request", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});

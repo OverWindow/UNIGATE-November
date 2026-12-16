@@ -60,4 +60,6 @@ export const listeningCopy = {
   ko: { waiting: "대기", listening: "듣기", solving: "풀이", estimatedDuration: { pbt: "약 60분", ibt: "약 35분" }, volume: "음량", progress: "음원 재생 위치", play: "재생", pause: "일시정지" },
   en: { waiting: "Wait", listening: "Listen", solving: "Answer", estimatedDuration: { pbt: "About 60 min", ibt: "About 35 min" }, volume: "Volume", progress: "Audio position", play: "Play", pause: "Pause" },
   id: { waiting: "Tunggu", listening: "Simak", solving: "Jawab", estimatedDuration: { pbt: "Sekitar 60 menit", ibt: "Sekitar 35 menit" }, volume: "Volume", progress: "Posisi audio", play: "Putar", pause: "Jeda" },
+  zh: { waiting: "等待", listening: "听录音", solving: "答题", estimatedDuration: { pbt: "约 60 分钟", ibt: "约 35 分钟" }, volume: "音量", progress: "播放进度", play: "播放", pause: "暂停" },
+  vi: { waiting: "Chờ", listening: "Nghe", solving: "Trả lời", estimatedDuration: { pbt: "Khoảng 60 phút", ibt: "Khoảng 35 phút" }, volume: "Âm lượng", progress: "Vị trí phát", play: "Phát", pause: "Tạm dừng" },
 };

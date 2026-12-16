@@ -1,6 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
+from config.topiq_languages import LANGUAGES
 from surveys.learner import CATALOG, validate_survey
 
 
@@ -17,7 +18,7 @@ def validate_delivery(data):
     if type(rating) is not int or not 1 <= rating <= 5:
         errors["rating"] = "invalid"
     language = data.get("language")
-    if language not in ("ko", "en", "id"):
+    if not isinstance(language, str) or language not in LANGUAGES:
         errors["language"] = "invalid"
     if errors:
         raise ValidationError(errors)

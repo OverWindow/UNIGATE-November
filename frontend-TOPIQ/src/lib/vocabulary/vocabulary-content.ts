@@ -1,4 +1,5 @@
 import type { Language } from "../landing-content";
+import type { MeaningLanguage } from "./vocabulary-api";
 
 const ko = {
   plusRequired: "Free는 급수별 첫 3세트까지 이용할 수 있습니다. 이후 세트는 Plus에서 이용하세요.", viewPlus: "Plus 요금제 보기",
@@ -103,8 +104,80 @@ export const vocabularyContent: Record<Language, VocabularyCopy> = {
     quizRestart: "Mulai kuis baru", quizResult: "Hasil kuis", reviewResult: "Hasil latihan ulang", correctCount: "Jawaban benar",
     retryWrong: "Ulangi soal yang salah", reviewing: "Mengulang soal yang salah", allCorrect: "Semua jawaban Anda benar!", showResult: "Lihat hasil",
   },
+  zh: {
+    plusRequired: "Free 用户可学习每个等级的前 3 组单词。升级到 Plus 即可学习其余各组。", viewPlus: "查看 Plus 套餐",
+    title: "TOPIK 单词本", intro: "根据等级学习单词，每组约 20 个，配有释义和例句。",
+    bubbleTyping: "韩语泡泡打字",
+    words: "个单词", levelLabel: "选择等级",
+    browse: "查看单词", loading: "正在加载单词本…", empty: "此等级的单词本正在准备中。",
+    error: "无法加载单词本，请稍后重试。", notFound: "找不到所选的单词组或页面。",
+    retry: "重试", back: "单词组列表", previous: "上一个", next: "下一个", pagination: "单词组列表翻页",
+    meaningLanguage: "释义语言", showMeaning: "查看释义和例句",
+    meaning: "释义", example: "例句", wordList: "本组全部单词",
+    missingMeaning: "暂未收录该语言的释义。",
+    analysisLoading: "正在准备例句，首次下载可能需要一些时间。",
+    dictionaryHint: "点击例句中的单词可查看释义。", dictionaryLookup: "查看单词释义",
+    dictionaryLoading: "正在查找释义…", dictionaryPreparing: "正在准备查词…",
+    dictionaryError: "无法加载释义，请稍后重试。",
+    dictionaryBusy: "查词请求过多，请稍后重试。", dictionaryEmpty: "词典中没有匹配的结果。",
+    dictionaryMissingTranslation: "暂无所选语言的翻译。", dictionaryChanged: "例句已更新，请重新加载。",
+    dictionaryReload: "重新加载例句", dictionaryClose: "关闭释义",
+    audioPlay: "听韩语发音", audioReplay: "从头重听", audioRetry: "重新播放发音",
+    audioMissing: "发音正在准备中", audioLoading: "正在加载发音…", audioPlaying: "正在播放发音",
+    audioError: "无法播放发音，请点击扬声器按钮重试。",
+    currentWord: "当前单词", firstWord: "回到第一个", lastWord: "这是最后一个单词。",
+    quiz: "做练习", quizTitle: "选词填空", quizPreparing: "试题准备中",
+    quizUnavailable: "无法获取试题",
+    quizPartial: "仅考查已配有试题的单词。", quizLoading: "正在加载试题…",
+    quizError: "无法加载试题，请稍后重试。",
+    quizEmpty: "本组填空题正在准备中。", question: "题目", checkAnswer: "核对答案", checking: "批改中…",
+    correct: "答对了！", correctAnswer: "正确答案", yourAnswer: "你的答案", explanation: "解析",
+    checkError: "暂时无法批改，请用所选答案重试。",
+    questionChanged: "这道题已更新或下架，请重新开始练习。",
+    quizRestart: "重新开始", quizResult: "练习结果", reviewResult: "错题复习结果", correctCount: "答对题数",
+    retryWrong: "重做错题", reviewing: "复习错题", allCorrect: "全部答对了！", showResult: "查看结果",
+  },
+  vi: {
+    plusRequired: "Gói Free cho phép học 3 bộ đầu mỗi cấp. Đăng ký gói Plus để học các bộ tiếp theo.", viewPlus: "Xem gói Plus",
+    title: "Sổ từ vựng TOPIK", intro: "Học từ theo cấp độ qua nghĩa và ví dụ. Mỗi bộ có khoảng 20 từ.",
+    bubbleTyping: "Gõ chữ bong bóng",
+    words: "từ", levelLabel: "Chọn cấp độ",
+    browse: "Xem từ", loading: "Đang tải sổ từ vựng…", empty: "Sổ từ vựng cho cấp này đang được chuẩn bị.",
+    error: "Không tải được sổ từ vựng. Vui lòng thử lại sau.", notFound: "Không tìm thấy bộ từ hoặc trang bạn yêu cầu.",
+    retry: "Thử lại", back: "Danh sách bộ từ", previous: "Trước", next: "Tiếp", pagination: "Phân trang danh sách bộ từ",
+    meaningLanguage: "Ngôn ngữ dịch", showMeaning: "Xem nghĩa và ví dụ",
+    meaning: "Nghĩa", example: "Ví dụ", wordList: "Tất cả từ trong bộ",
+    missingMeaning: "Chưa có nghĩa của từ này trong ngôn ngữ đã chọn.",
+    analysisLoading: "Đang chuẩn bị ví dụ. Lần tải đầu có thể mất chút thời gian.",
+    dictionaryHint: "Nhấn vào từ trong câu ví dụ để xem nghĩa.", dictionaryLookup: "Xem nghĩa của từ",
+    dictionaryLoading: "Đang tra nghĩa…", dictionaryPreparing: "Đang chuẩn bị tra từ…",
+    dictionaryError: "Không tải được nghĩa của từ. Vui lòng thử lại sau.",
+    dictionaryBusy: "Có quá nhiều yêu cầu tra từ. Vui lòng thử lại sau.", dictionaryEmpty: "Không tìm thấy kết quả trong từ điển.",
+    dictionaryMissingTranslation: "Chưa có bản dịch sang ngôn ngữ đã chọn.", dictionaryChanged: "Câu ví dụ đã thay đổi. Vui lòng tải lại.",
+    dictionaryReload: "Tải lại câu ví dụ", dictionaryClose: "Đóng phần giải nghĩa",
+    audioPlay: "Nghe phát âm tiếng Hàn", audioReplay: "Nghe lại từ đầu", audioRetry: "Thử phát lại",
+    audioMissing: "Đang chuẩn bị phát âm", audioLoading: "Đang tải âm thanh…", audioPlaying: "Đang phát âm thanh",
+    audioError: "Không phát được âm thanh. Nhấn nút loa để thử lại.",
+    currentWord: "Từ hiện tại", firstWord: "Về từ đầu tiên", lastWord: "Đây là từ cuối cùng.",
+    quiz: "Làm bài", quizTitle: "Điền từ vào chỗ trống", quizPreparing: "Đang soạn câu hỏi",
+    quizUnavailable: "Chưa xem được đề",
+    quizPartial: "Bài tập chỉ gồm các từ đã có câu hỏi.", quizLoading: "Đang tải câu hỏi…",
+    quizError: "Không tải được câu hỏi. Vui lòng thử lại sau.",
+    quizEmpty: "Bài tập điền từ cho bộ này đang được chuẩn bị.", question: "Câu", checkAnswer: "Kiểm tra đáp án", checking: "Đang chấm…",
+    correct: "Chính xác!", correctAnswer: "Đáp án đúng", yourAnswer: "Đáp án bạn chọn", explanation: "Lời giải",
+    checkError: "Không chấm được bài. Hãy thử lại với đáp án đã chọn.",
+    questionChanged: "Câu hỏi đã thay đổi hoặc không còn khả dụng. Hãy bắt đầu bài tập mới.",
+    quizRestart: "Bắt đầu bài mới", quizResult: "Kết quả bài tập", reviewResult: "Kết quả ôn lại câu sai", correctCount: "Câu đúng",
+    retryWrong: "Làm lại câu sai", reviewing: "Ôn lại câu sai", allCorrect: "Bạn đã trả lời đúng tất cả các câu!", showResult: "Xem kết quả",
+  },
 };
 
+export function defaultMeaningLanguage(language: Language): MeaningLanguage {
+  return language === "zh" ? "zh-Hans" : language === "vi" ? "vi" : "en";
+}
+
 export function vocabularyLevelLabel(level: number, language: Language) {
+  if (language === "zh") return `${level}级`;
+  if (language === "vi") return `Cấp ${level}`;
   return language === "ko" ? `${level}급` : `Level ${level}`;
 }

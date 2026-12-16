@@ -11,6 +11,8 @@ const copy = {
   ko: { message: "뽁뽁이 타자는 PC에서만 이용할 수 있어요.", back: "단어장으로 돌아가기" },
   en: { message: "Bubble Pop Typing is available on desktop computers only.", back: "Back to vocabulary" },
   id: { message: "Ketik Gelembung hanya dapat dimainkan di komputer.", back: "Kembali ke kosakata" },
+  zh: { message: "韩语泡泡打字仅支持在电脑上游玩。", back: "返回单词本" },
+  vi: { message: "Bạn chỉ có thể chơi Gõ chữ bong bóng trên máy tính.", back: "Quay lại sổ từ vựng" },
 };
 
 export default function BubbleTypingAccess({ available, children }: {

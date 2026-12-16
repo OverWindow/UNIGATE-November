@@ -8,9 +8,10 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_POST
 
+from config.topiq_languages import LANGUAGES
+
 from .analytics import browser_client_id, track_after_commit
 from .email_delivery import EmailDeliveryError, send_password_email
-from .email_verification import LANGUAGES
 from .forms import normalize_email, users_for_email
 from .rate_limits import clear_login_failures, login_rate_limit_lock, record_attempt, request_subject
 from .views import (api_response, check_password_login, form_error, limited_response, rate_limit_errors,
@@ -23,7 +24,7 @@ TOKEN_MAX_AGE = 15 * 60
 
 class PasswordRequestForm(forms.Form):
     purpose = forms.ChoiceField(choices=(("reset", "reset"), ("change", "change")))
-    language = forms.ChoiceField(choices=[(language, language) for language in sorted(LANGUAGES)])
+    language = forms.ChoiceField(choices=LANGUAGES)
 
 
 class NewPasswordForm(forms.Form):

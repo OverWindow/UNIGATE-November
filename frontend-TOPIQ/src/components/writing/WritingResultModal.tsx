@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { languageTag } from "@/lib/locale-path";
 import { ChevronDown, X } from "lucide-react";
 import { useApp } from "@/app/providers";
 import type { Evaluation } from "@/lib/writing/writing-api";
@@ -21,6 +22,7 @@ export default function WritingResultModal({ entry, setNumber, error, onRetry, o
 }) {
   const { language } = useApp();
   const t = evaluationContent[language];
+  const lang = languageTag(language);
   const w = writingContent[language];
   const prefix = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -184,7 +186,7 @@ export default function WritingResultModal({ entry, setNumber, error, onRetry, o
                   : question.materials.length > 0 && <div className="writing-materials">{question.materials.map((material, index) =>
                     <WritingMaterial key={index} material={material} language={language} />)}</div>}
                 {question.material_notes.length > 0 && <ul className="writing-notes">{question.material_notes.map((note, index) => <li key={index}>{note}</li>)}</ul>}
-                {question.data_source && <p className="writing-source"><span lang={language}>{w.source}: </span>{question.data_source}</p>}
+                {question.data_source && <p className="writing-source"><span lang={lang}>{w.source}: </span>{question.data_source}</p>}
                 {question.requirements.length > 0 && <ul className="writing-requirements">{question.requirements.map((requirement, index) => <li key={index}>{requirement}</li>)}</ul>}
               </div> : <p>{t.errors.not_found}</p>}
             </div></div>
@@ -201,7 +203,7 @@ export default function WritingResultModal({ entry, setNumber, error, onRetry, o
                       appliedCorrections[key]?.some(edit => edit.index === match.index && edit.start === match.start)) || undefined}>{segment.text}</mark>
                     {segment.corrections.map(match => {
                       const applied = appliedCorrections[key]?.some(edit => edit.index === match.index && edit.start === match.start) ?? false;
-                      return <span className="writing-correction-controls" key={`${match.index}-${match.start}`} lang={language}>
+                      return <span className="writing-correction-controls" key={`${match.index}-${match.start}`} lang={lang}>
                         <button type="button" className="writing-correction-link" onClick={() => selectCorrection(match.index)}
                           aria-label={`${t.corrections} ${match.index + 1}`} aria-controls={`${prefix}-correction-${match.index}`}>{match.index + 1}</button>
                         <button type="button" className="writing-correction-toggle" aria-pressed={applied}

@@ -8,6 +8,7 @@ import { pbtRequest, PbtError } from "@/lib/exam/pbt-api";
 import { surveyCopy } from "@/lib/learner-survey";
 import { examCopy, pbtErrorMessage } from "@/lib/exam/pbt-content";
 import type { Language } from "@/lib/landing-content";
+import { localizedPath, unlocalizedPath } from "@/lib/locale-path";
 import PbtAttempt from "./PbtAttempt";
 import SiteHeader from "../SiteHeader";
 
@@ -24,7 +25,7 @@ export default function ExamResult({ id, examFormat }: { id: string; examFormat:
     if (status === "loading") return;
     let active = true;
     token.current ||= new URLSearchParams(window.location.hash.slice(1)).get("token");
-    const key = `exam-result:${window.location.pathname.replace(/\/$/, "")}`;
+    const key = `exam-result:${unlocalizedPath(window.location.pathname).replace(/\/$/, "")}`;
     try {
       token.current ||= sessionStorage.getItem(key);
       sessionStorage.removeItem(key);
@@ -43,7 +44,7 @@ export default function ExamResult({ id, examFormat }: { id: string; examFormat:
     <h1>{t.checking}</h1>
     {error ? <><p role="alert">{code === "result_link_invalid" ? t.linkInvalid : code === "result_link_expired" ? t.linkExpired : pbtErrorMessage(error, p)}</p>
       {!["result_link_invalid", "result_link_expired"].includes(code) && <button className="button button-primary" onClick={() => { request.current = null; setError(null); setRevision(n => n + 1); }}>{p.retry}</button>}
-      <p>{t.sessionHelp}</p><Link className="text-link" href={`/${examFormat}/attempts/${id}/feedback`}>{t.requestAgain}</Link>
+      <p>{t.sessionHelp}</p><Link className="text-link" href={localizedPath(`/${examFormat}/attempts/${id}/feedback`, language)}>{t.requestAgain}</Link>
     </> : <p role="status">{p.loading}</p>}
   </div></main></>;
 }

@@ -12,11 +12,16 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from .writing_models import WritingQuestion, WritingReference
 
 
-FEEDBACK_LANGUAGES = {"ko": "Korean (한국어)", "en": "English", "id": "Indonesian (Bahasa Indonesia)"}
+FEEDBACK_LANGUAGES = {
+    "ko": "Korean (한국어)", "en": "English", "id": "Indonesian (Bahasa Indonesia)",
+    "zh": "Simplified Chinese (简体中文)", "vi": "Vietnamese (Tiếng Việt)",
+}
 EMPTY_FEEDBACK = {
     "ko": ("미응답", "작성된 답안이 없어 0점으로 처리했습니다."),
     "en": ("No answer", "No answer was submitted, so the score is 0."),
     "id": ("Tidak ada jawaban", "Tidak ada jawaban yang dikirim, sehingga nilainya 0."),
+    "zh": ("未作答", "未提交答案，得分为0分。"),
+    "vi": ("Chưa trả lời", "Bạn chưa nộp câu trả lời nên được 0 điểm."),
 }
 SCORE_LIMITS = {
     51: {"a": 5, "b": 5}, 52: {"a": 5, "b": 5},

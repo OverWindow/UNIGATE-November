@@ -29,7 +29,7 @@ function CatalogPage({ level, page, showBubbleTyping }: { level: number; page: n
   const [error, setError] = useState<{ level: number; page: number; cause: unknown } | null>(null);
   const [revision, setRevision] = useState(0);
   const plusDialog = useRef<HTMLDialogElement>(null);
-  const closeLabel = { ko: "닫기", en: "Close", id: "Tutup" }[language];
+  const closeLabel = { ko: "닫기", en: "Close", id: "Tutup", zh: "关闭", vi: "Đóng" }[language];
   function checkAccess(event: React.MouseEvent<HTMLAnchorElement>, number: number) {
     if (number <= 3 || user?.plusEndsAt) return;
     event.preventDefault();
@@ -70,7 +70,7 @@ function CatalogPage({ level, page, showBubbleTyping }: { level: number; page: n
         </Link>)}
       </nav>
       <div className="vocabulary-catalog-heading"><h2>{vocabularyLevelLabel(level, language)}</h2>
-        {summary && <p>{summary.wordCount.toLocaleString()}{language === "ko" ? "" : " "}{t.words}</p>}
+        {summary && <p>{summary.wordCount.toLocaleString(language)}{language === "ko" ? "" : " "}{t.words}</p>}
       </div>
       {currentError ? <div className="catalog-status vocabulary-error" role="alert">
         <p>{currentError instanceof VocabularyError && currentError.status === 404 ? t.notFound : t.error}</p>

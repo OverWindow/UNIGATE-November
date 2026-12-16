@@ -38,4 +38,30 @@ export const contactContent = {
     copy: "Salin alamat", copied: "Alamat email disalin.",
     manualCopy: "Pilih atau tekan lama alamat email untuk menyalinnya.",
   },
+  zh: {
+    title: "联系我们",
+    general: { title: "一般咨询", description: "如果您对账号或 TOPIQ 的使用有疑问，请联系我们。" },
+    refund: {
+      title: "退款咨询",
+      description: "如果这笔充值的积分尚未使用，请在设置中的“单次积分充值退款”申请全额退款。",
+      emailGuidance: "如果已使用部分积分，请发送邮件至下方邮箱，申请退还剩余付费积分对应的款项。遇到重复扣款或付款后积分未到账的情况，也可通过此邮箱联系我们。",
+      orderIncluded: "请在邮件中注明所选订单的订单号。",
+      includeOrder: "如果您知道订单号，请在邮件中注明。",
+    },
+    copy: "复制地址", copied: "已复制邮箱地址。",
+    manualCopy: "请选择或长按邮箱地址进行复制。",
+  },
+  vi: {
+    title: "Liên hệ",
+    general: { title: "Hỗ trợ chung", description: "Hãy gửi câu hỏi về tài khoản của bạn hoặc cách sử dụng TOPIQ." },
+    refund: {
+      title: "Hỗ trợ hoàn tiền",
+      description: "Nếu chưa dùng điểm nào từ lần nạp đó, hãy yêu cầu hoàn tiền toàn bộ trong phần “Hoàn tiền cho lần nạp điểm lẻ” của mục Cài đặt.",
+      emailGuidance: "Nếu đã dùng một phần, hãy gửi email đến địa chỉ bên dưới để yêu cầu hoàn tiền cho số điểm đã mua còn lại. Bạn cũng có thể liên hệ qua địa chỉ này khi bị trừ tiền hai lần hoặc chưa nhận được điểm sau khi thanh toán.",
+      orderIncluded: "Vui lòng ghi mã đơn hàng đã chọn trong email.",
+      includeOrder: "Vui lòng ghi mã đơn hàng trong email nếu có.",
+    },
+    copy: "Sao chép địa chỉ", copied: "Đã sao chép địa chỉ email.",
+    manualCopy: "Chọn hoặc nhấn giữ địa chỉ email để sao chép.",
+  },
 };

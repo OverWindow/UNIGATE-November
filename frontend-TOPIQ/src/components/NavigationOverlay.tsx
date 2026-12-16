@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/app/providers";
+import { landingContent } from "@/lib/landing-content";
 import { isPageDestination, navigationStartEvent } from "@/lib/navigation";
 
 export default function NavigationOverlay() {
@@ -12,7 +13,7 @@ export default function NavigationOverlay() {
   const route = `${pathname}?${searchParams.toString()}`;
   const [pendingFrom, setPendingFrom] = useState<string | null>(null);
   const safetyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const label = { ko: "페이지를 불러오는 중", en: "Loading page", id: "Memuat halaman" }[language];
+  const label = landingContent[language].accessibility.loading;
 
   const start = useCallback(() => {
     setPendingFrom(route);

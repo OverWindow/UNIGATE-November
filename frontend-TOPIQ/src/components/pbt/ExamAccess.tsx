@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Fragment, useEffect, type ReactNode } from "react";
 import { useApp } from "@/app/providers";
 import { authContent } from "@/lib/auth/auth-content";
+import { localizedPath, unlocalizedPath } from "@/lib/locale-path";
 import type { ExamFormat } from "@/lib/exam/exam-content";
 import { examCopy } from "@/lib/exam/pbt-content";
 import SiteHeader from "../SiteHeader";
@@ -12,7 +13,7 @@ import SiteFooter from "../SiteFooter";
 
 export default function ExamAccess({ examFormat, children }: { examFormat: ExamFormat; children: ReactNode }) {
   const { status, user, language, refreshSession } = useApp();
-  const path = usePathname();
+  const path = unlocalizedPath(usePathname());
   const t = examCopy(language, examFormat);
   const auth = authContent[language];
   useEffect(() => {
@@ -31,7 +32,7 @@ export default function ExamAccess({ examFormat, children }: { examFormat: ExamF
     <div className="page-container pbt-catalog"><div className="catalog-status">
       {status === "loading" ? <p role="status">{auth.loading}</p> : status === "error"
         ? <><p role="alert">{auth.network}</p><button className="button pbt-secondary" onClick={() => void refreshSession()}>{auth.retry}</button></>
-        : <><p>{t.loginRequired}</p><Link className="button button-primary" href={`/login?next=${encodeURIComponent(path)}`}>{auth.login}</Link></>}
+        : <><p>{t.loginRequired}</p><Link className="button button-primary" href={`${localizedPath("/login", language)}?next=${encodeURIComponent(localizedPath(path, language))}`}>{auth.login}</Link></>}
     </div></div>
   </main><SiteFooter /></>;
 }

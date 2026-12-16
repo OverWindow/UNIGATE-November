@@ -104,7 +104,7 @@ export default function PaymentHistory({ inSettings = false }: { inSettings?: bo
   }
 
   return <>
-    {!inSettings && <Link className="settings-back" href="/credits">{p.back}</Link>}
+    {!inSettings && <Link className="settings-back" href={localizedPath("/credits", language)}>{p.back}</Link>}
     <div className="credits-heading">
       {inSettings ? <h2 className="text-lg font-semibold">{p.orders}</h2> : <h1 className="catalog-title">{t.paymentHistory}</h1>}
       <button className="button credits-secondary credits-refresh" type="button" disabled={loading || busy}

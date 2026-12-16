@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
   },
   // Preserve Django's trailing-slash API URLs through the proxy.
   skipTrailingSlashRedirect: true,
+  // Keep locale rewrites on the same origin when Next binds to a loopback IP.
+  skipProxyUrlNormalize: true,
   turbopack: {
     root: fileURLToPath(new URL(".", import.meta.url)),
   },

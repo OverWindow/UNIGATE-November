@@ -10,7 +10,8 @@ beforeEach(() => setCsrfToken(null));
 async function loadApi(file) {
   const source = await readFile(new URL(file, import.meta.url), "utf8");
   const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-  const code = compiled.replace('"../csrf"', JSON.stringify(new URL("../src/lib/csrf.ts", import.meta.url).href));
+  const code = compiled.replace('"../csrf"', JSON.stringify(new URL("../src/lib/csrf.ts", import.meta.url).href))
+    .replace('"@/lib/locale-path"', JSON.stringify(new URL("../src/lib/locale-path.ts", import.meta.url).href));
   return import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 }
 const api = await loadApi("../src/lib/auth/auth-api.ts");
@@ -70,6 +71,22 @@ test("external-email Google signup carries the same flow through email verificat
   const proof = await api.verifyEmail("proof");
   assert.equal(proof.googleFlow, "flow");
   assert.deepEqual(await api.finishGoogleSignup(proof.googleFlow, { ...input, email: "ignored", password: "ignored" }), user);
+});
+
+test("verification accepts Simplified Chinese and Vietnamese and keeps the localized destination", async () => {
+  setCsrfToken("fixture");
+  for (const language of ["zh", "vi"]) {
+    const next = `/${language}/writing?tab=1#review`;
+    globalThis.fetch = async () => json({ email: user.email, language, next, expiresAt: 12345 });
+    const result = await api.verifyEmail("synthetic-proof");
+    assert.equal(result.language, language);
+    assert.equal(result.next, next);
+    for (const page of ["login", "signup", "verify-email", "password/confirm", "forgot-password", "/outside.invalid"]) {
+      assert.equal(api.safeReturnPath(`/${language}/${page}?next=/`), "/");
+    }
+  }
+  globalThis.fetch = async () => json({ email: user.email, language: "zh-Hans", next: "/", expiresAt: 12345 });
+  await assert.rejects(api.verifyEmail("synthetic-proof"), error => error.code === "server_error");
 });
 
 test("return paths stay on TOPIQ and cannot loop through auth pages", async () => {

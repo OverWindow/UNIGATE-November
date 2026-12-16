@@ -179,7 +179,7 @@
 .writing-result-pending .writing-result-waiting-content h2:focus { outline: none; }
 .writing-result-waiting-content p { margin: 0; font-size: 13px; }
 .writing-review-paper { display: block; width: 152px; height: 108px; }
-.writing-review-paper ~ p { min-height: 3.4em; text-wrap: pretty; word-break: keep-all; }
+.writing-review-paper ~ p { min-height: 3.4em; text-wrap: pretty; word-break: var(--ui-word-break, keep-all); }
 @media (prefers-reduced-motion: no-preference) {
   .writing-review-paper ~ p { animation: writing-review-hint-in .2s ease-out; }
 }
@@ -314,7 +314,7 @@
 .writing-login-icon { color: #315eb7; }
 .writing-login-panel h2 { margin: 18px 0 10px; font-size: 22px; font-weight: 650; line-height: 1.4; }
 .writing-login-panel h2:focus { outline: none; }
-.writing-login-panel p { margin: 0 0 24px; color: #65728a; line-height: 1.7; word-break: keep-all; }
+.writing-login-panel p { margin: 0 0 24px; color: #65728a; line-height: 1.7; word-break: var(--ui-word-break, keep-all); }
 .writing-login-panel > .button { width: 100%; }
 .writing-login-panel button:disabled { opacity: .5; cursor: not-allowed; }
 .writing-login-panel .writing-unlock-error { margin: 16px 0 0; color: #a33838; }

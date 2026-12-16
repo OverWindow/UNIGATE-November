@@ -95,14 +95,16 @@ test("translated task captions preserve Korean question references", () => {
   assert.equal(writingTaskLabel("b", question, "id"), "㉡: konteks, makna, tata bahasa, dan ragam bahasa");
   assert.equal(writingTaskLabel("material:1", question, "en"), "Data and relationships: 통계 자료");
   assert.equal(writingTaskLabel("material:1", question, "id"), "Data dan hubungannya: 통계 자료");
-  for (const language of ["ko", "en", "id"]) {
+  assert.equal(writingTaskLabel("material:1", question, "zh"), "资料中的信息及其关系: 통계 자료");
+  assert.equal(writingTaskLabel("material:1", question, "vi"), "Thông tin và mối liên hệ trong tư liệu: 통계 자료");
+  for (const language of ["ko", "en", "id", "zh", "vi"]) {
     assert.equal(writingTaskLabel("requirement:1", question, language), "한국어 요구 사항");
     assert.equal(writingTaskLabel("note:1", question, language), "증가 원인");
   }
 });
 
-test("English and Indonesian review reasons retain their full wording", () => {
-  for (const language of ["en", "id"]) {
+test("non-Korean review reasons retain their full wording", () => {
+  for (const language of ["en", "id", "zh", "vi"]) {
     const reasons = ["Check the source.\nPeriksa sumber.", "Korean phrase: 빈칸 점수 기준은 실험적 추정입니다."];
     assert.deepEqual(visibleReviewReasons([...reasons, " "], language), reasons);
   }

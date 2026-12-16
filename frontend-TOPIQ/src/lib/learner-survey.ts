@@ -26,7 +26,8 @@ export function surveyErrors(value: SurveyInput, purpose: SurveyPurpose = "exam"
   if (!value.privacyConsent || value.privacyConsentVersion !== consentVersion(purpose)) errors.push("privacyConsent");
   return errors;
 }
-export const choiceLabel = (row: string[], language: Language) => row[language === "ko" ? 1 : language === "en" ? 2 : 3];
+const choiceColumn: Record<Language, number> = { ko: 1, en: 2, id: 3, zh: 4, vi: 5 };
+export const choiceLabel = (row: string[], language: Language) => row[choiceColumn[language]];
 
 export const signupSurveyCopy = {
   ko: {
@@ -46,6 +47,18 @@ export const signupSurveyCopy = {
     next: "Lanjut: survei belajar", back: "Ubah informasi akun", finish: "Selesaikan pendaftaran", step: "Langkah 3 dari 3 · Survei belajar",
     targetTopikLevel: "Target level TOPIK",
     privacyConsent: "Saya menyetujui pengumpulan dan penggunaan kewarganegaraan, tahun lahir, tujuan ujian, lama belajar, pengalaman ujian, dan level yang terhubung ke akun untuk memahami pelajar dan menganalisis jawaban survei.",
+  },
+  zh: {
+    title: "你是怎样学习韩语的？", description: "最后一步，填写学习问卷即可完成注册。",
+    next: "下一步，填写学习问卷", back: "修改账号信息", finish: "完成注册", step: "第 3 步，共 3 步 · 学习问卷",
+    targetTopikLevel: "目标 TOPIK 等级",
+    privacyConsent: "我同意收集并使用与账号关联的国籍、出生年份、报考目的、学习时长、考试经历和等级信息，以了解学习者情况并分析问卷回答。",
+  },
+  vi: {
+    title: "Bạn học tiếng Hàn như thế nào?", description: "Chỉ còn một bước nữa. Hãy điền khảo sát học tập để hoàn tất đăng ký.",
+    next: "Tiếp tục khảo sát", back: "Sửa thông tin tài khoản", finish: "Hoàn tất đăng ký", step: "Bước 3/3 · Khảo sát học tập",
+    targetTopikLevel: "Cấp TOPIK mục tiêu",
+    privacyConsent: "Tôi đồng ý cho thu thập và sử dụng thông tin gắn với tài khoản của tôi gồm quốc tịch, năm sinh, mục đích dự thi, thời gian học, kinh nghiệm thi và cấp độ để tìm hiểu về người học và phân tích câu trả lời khảo sát.",
   },
 } satisfies Record<Language, Record<"title" | "description" | "next" | "back" | "finish" | "step" | "targetTopikLevel" | "privacyConsent", string>>;
 
@@ -91,5 +104,31 @@ export const surveyCopy: Record<Language, Copy> = {
     failed: "Email gagal dikirim. Survei tersimpan; silakan coba lagi nanti.", uncertain: "Penerimaan email belum dapat dikonfirmasi. Periksa kotak masuk sebelum meminta email baru.",
     limited: "Terlalu banyak permintaan. Silakan coba lagi nanti.", seconds: "detik hingga dapat dikirim ulang", linkInvalid: "Tautan hasil tidak valid atau sudah diganti dengan tautan baru.", linkExpired: "Tautan hasil telah kedaluwarsa.",
     checking: "Memeriksa tautan hasil…", requestAgain: "Kirim ulang dari browser yang digunakan untuk ujian", sessionHelp: "Pengiriman ulang memerlukan sesi browser yang digunakan untuk ujian.", locked: "Periksa email untuk melihat hasil", back: "Daftar simulasi",
+  },
+  zh: {
+    title: "请填写接收成绩的邮箱并完成问卷", description: "提交评分和问卷后，我们会通过邮件发送链接，你可以查看分数、正确答案和解析。",
+    notice: "游客需提交邮箱、评分和问卷，再通过邮件中的链接查看成绩。",
+    rating: "这次模拟考试体验如何？", ratingUnit: "星", email: "接收成绩的邮箱", required: "必填", choose: "请选择",
+    nationalityCode: "国籍", birthYear: "出生年份", topikReasons: "报考 TOPIK 的目的（可多选）", topikReasonOther: "其他报考目的",
+    koreanStudyDuration: "学习韩语的时长", topikExperience: "TOPIK II 考试经历", currentTopikLevel: "已取得的 TOPIK 等级", targetTopikLevel: "本次考试的目标 TOPIK 等级",
+    noLevel: "尚未取得等级", level: "级", other: "其他", privacyConsent: "我同意收集并使用我的邮箱、评分、国籍、出生年份、报考目的、学习时长、考试经历和等级信息，用于分析问卷回答和发送成绩。",
+    submit: "获取成绩链接", submitting: "正在保存并发送…", invalid: "请检查标出的必填项。", fieldError: "请输入或选择有效的内容。",
+    sentTitle: "已收到邮件发送请求", sent: "请检查收件箱和垃圾邮件文件夹。邮件送达可能需要一些时间。", expiry: "链接有效期至", resend: "重新发送或修改邮箱",
+    failed: "邮件发送失败。问卷已保存，请稍后重新发送。", uncertain: "暂时无法确认邮件是否已受理。请先检查收件箱，必要时再重新发送。",
+    limited: "发送请求过多，请稍后重试。", seconds: "秒后可重新发送", linkInvalid: "成绩链接无效或已被新链接替换。", linkExpired: "成绩链接已过期。",
+    checking: "正在验证成绩链接…", requestAgain: "在考试时使用的浏览器中重新发送", sessionHelp: "需在考试时使用的浏览器会话中重新发送。", locked: "通过邮件查看成绩", back: "模拟考试列表",
+  },
+  vi: {
+    title: "Bạn muốn nhận kết quả qua email nào?", description: "Gửi đánh giá và khảo sát để nhận liên kết xem điểm, đáp án và lời giải qua email.",
+    notice: "Nếu chưa đăng nhập, bạn cần nhập email, gửi đánh giá và khảo sát rồi mở liên kết trong email để xem kết quả.",
+    rating: "Bạn thấy bài thi thử này thế nào?", ratingUnit: "sao", email: "Email nhận kết quả", required: "Bắt buộc", choose: "Vui lòng chọn",
+    nationalityCode: "Quốc tịch", birthYear: "Năm sinh", topikReasons: "Mục đích thi TOPIK (có thể chọn nhiều đáp án)", topikReasonOther: "Mục đích khác",
+    koreanStudyDuration: "Bạn đã học tiếng Hàn bao lâu?", topikExperience: "Kinh nghiệm thi TOPIK II", currentTopikLevel: "Cấp TOPIK hiện có", targetTopikLevel: "Cấp TOPIK mục tiêu cho kỳ thi này",
+    noLevel: "Chưa đạt cấp nào", level: "Cấp", other: "Khác", privacyConsent: "Tôi đồng ý cho thu thập và sử dụng email, số sao đánh giá, quốc tịch, năm sinh, mục đích dự thi, thời gian học, kinh nghiệm thi và cấp độ của tôi để phân tích khảo sát và gửi kết quả.",
+    submit: "Nhận liên kết xem kết quả", submitting: "Đang lưu và gửi…", invalid: "Vui lòng kiểm tra các mục bắt buộc được đánh dấu.", fieldError: "Vui lòng nhập hoặc chọn giá trị hợp lệ.",
+    sentTitle: "Đã tiếp nhận yêu cầu gửi email", sent: "Hãy kiểm tra hộp thư đến và thư rác. Có thể mất một chút thời gian để email đến nơi.", expiry: "Liên kết hết hạn vào", resend: "Gửi lại hoặc đổi email",
+    failed: "Không thể gửi email. Khảo sát đã được lưu. Vui lòng gửi lại sau.", uncertain: "Chưa thể xác nhận yêu cầu gửi email. Hãy kiểm tra hộp thư đến trước khi yêu cầu gửi lại.",
+    limited: "Có quá nhiều yêu cầu. Vui lòng thử lại sau.", seconds: "giây nữa có thể gửi lại", linkInvalid: "Liên kết xem kết quả không hợp lệ hoặc đã được thay bằng liên kết mới.", linkExpired: "Liên kết xem kết quả đã hết hạn.",
+    checking: "Đang kiểm tra liên kết xem kết quả…", requestAgain: "Gửi lại trong trình duyệt đã dùng để thi", sessionHelp: "Bạn cần dùng đúng phiên trình duyệt đã làm bài thi để yêu cầu gửi lại.", locked: "Kiểm tra email để xem kết quả", back: "Danh sách bài thi thử",
   },
 };

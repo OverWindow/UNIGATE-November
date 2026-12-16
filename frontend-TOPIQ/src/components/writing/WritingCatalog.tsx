@@ -112,7 +112,7 @@ export default function WritingCatalog() {
         <h1 id="writing-title" className="catalog-title">{t.title}</h1>
         <p className="catalog-description">{t.intro}</p>
       </div>
-      <Link className="writing-history-link" href="/writing/history">{c.history}<ArrowRight size={16} aria-hidden="true" /></Link>
+      <Link className="writing-history-link" href={localizedPath("/writing/history", language)}>{c.history}<ArrowRight size={16} aria-hidden="true" /></Link>
     </div></section>
     <div className="page-container writing-catalog">
       <section id="writing-sets" tabIndex={-1} aria-label={t.back}>
@@ -159,7 +159,7 @@ export default function WritingCatalog() {
           </button>
           {unlockError && <p className="writing-unlock-error" role="alert">{unlockError === "insufficient_credits" ? t.insufficientCredits
             : unlockError === "not_found" ? t.notFound : unlockError === "question_unavailable" ? t.error : t.unlockError}</p>}
-        </> : <Link className="button button-primary" href={`/login?next=${encodeURIComponent(`/writing/sets/${lockedSet.id}`)}`}>{t.loginToOpen}</Link>}
+        </> : <Link className="button button-primary" href={`${localizedPath("/login", language)}?next=${encodeURIComponent(localizedPath(`/writing/sets/${lockedSet.id}`, language))}`}>{t.loginToOpen}</Link>}
       </div>}
     </dialog>
   </>;

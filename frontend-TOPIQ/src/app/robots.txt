@@ -5,4 +5,8 @@ Disallow: /en/login
 Disallow: /en/signup
 Disallow: /id/login
 Disallow: /id/signup
+Disallow: /zh/login
+Disallow: /zh/signup
+Disallow: /vi/login
+Disallow: /vi/signup
 Disallow: /api/auth/

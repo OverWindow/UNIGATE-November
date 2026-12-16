@@ -8,6 +8,8 @@ from urllib.request import Request, urlopen
 from django.conf import settings
 from django.views.decorators.debug import sensitive_variables
 
+from config.topiq_languages import language_prefix, language_tag
+
 
 logger = logging.getLogger(__name__)
 BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email"
@@ -33,6 +35,20 @@ MAIL_CONTENT = {
         "button": "Verifikasi email",
         "expiry": "Tautan berlaku selama 15 menit. Abaikan email ini jika kamu tidak memintanya.",
     },
+    "zh": {
+        "subject": "[TOPIQ] 请验证您的邮箱",
+        "heading": "TOPIQ 邮箱验证",
+        "body": "请点击下方按钮验证邮箱，然后设置昵称和密码。",
+        "button": "验证邮箱",
+        "expiry": "此链接在15分钟内有效。如果您没有发起此请求，请忽略这封邮件。",
+    },
+    "vi": {
+        "subject": "[TOPIQ] Vui lòng xác minh địa chỉ email của bạn",
+        "heading": "Xác minh email TOPIQ",
+        "body": "Nhấn nút bên dưới để xác minh địa chỉ email, sau đó đặt biệt danh và mật khẩu.",
+        "button": "Xác minh email",
+        "expiry": "Liên kết này có hiệu lực trong 15 phút. Nếu bạn không gửi yêu cầu này, hãy bỏ qua email này.",
+    },
 }
 
 PASSWORD_MAIL_CONTENT = {
@@ -48,6 +64,14 @@ PASSWORD_MAIL_CONTENT = {
         "reset": ("Atur ulang kata sandi", "Gunakan tombol di bawah untuk membuat kata sandi baru."),
         "change": ("Ubah kata sandi", "Buka tautan di bawah melalui peramban tempat kamu meminta perubahan untuk membuat kata sandi baru."),
     },
+    "zh": {
+        "reset": ("重置密码", "请点击下方按钮设置新密码。"),
+        "change": ("修改密码", "请使用您申请修改密码时所用的浏览器打开下方链接，设置新密码。"),
+    },
+    "vi": {
+        "reset": ("Đặt lại mật khẩu", "Nhấn nút bên dưới để đặt mật khẩu mới."),
+        "change": ("Đổi mật khẩu", "Để đặt mật khẩu mới, hãy mở liên kết bên dưới trong trình duyệt bạn đã dùng để yêu cầu đổi mật khẩu."),
+    },
 }
 
 
@@ -60,7 +84,7 @@ class EmailDeliveryError(Exception):
 @sensitive_variables()
 def build_verification_email(token, language):
     # Fragments stay out of HTTP request URLs and access logs.
-    link = f"{settings.TOPIQ_PUBLIC_URL}/verify-email#token={quote(token, safe='')}"
+    link = f"{settings.TOPIQ_PUBLIC_URL}{language_prefix(language)}/verify-email#token={quote(token, safe='')}"
     return build_link_email(MAIL_CONTENT[language], language, link)
 
 
@@ -70,7 +94,7 @@ def build_link_email(text, language, link):
         "subject": text["subject"],
         "textContent": f"{text['heading']}\n\n{text['body']}\n\n{link}\n\n{text['expiry']}",
         "htmlContent": (
-            f'<!doctype html><html lang="{language}"><body style="margin:0;background:#F3F4F6;'
+            f'<!doctype html><html lang="{language_tag(language)}"><body style="margin:0;background:#F3F4F6;'
             'font-family:Arial,sans-serif;color:#162F7F"><div style="max-width:560px;margin:0 auto;'
             'padding:32px 16px"><div style="background:#fff;border:1px solid #C9D8F7;border-radius:16px;'
             'overflow:hidden"><div style="padding:32px">'
@@ -95,8 +119,7 @@ def send_password_email(email, token, purpose, language):
     heading, body = PASSWORD_MAIL_CONTENT[language][purpose]
     text = {"heading": heading, "subject": f"[TOPIQ] {heading}", "body": body,
             "button": heading, "expiry": MAIL_CONTENT[language]["expiry"]}
-    prefix = "" if language == "ko" else f"/{language}"
-    link = f"{settings.TOPIQ_PUBLIC_URL}{prefix}/password/confirm#token={quote(token, safe='')}"
+    link = f"{settings.TOPIQ_PUBLIC_URL}{language_prefix(language)}/password/confirm#token={quote(token, safe='')}"
     send_transactional_email(email, build_link_email(text, language, link), f"topiq-password-{purpose}")
 
 
