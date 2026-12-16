@@ -4,7 +4,7 @@ import json
 from collections import defaultdict
 from urllib.parse import urlsplit
 
-from django.db.models import Prefetch
+from django.db.models import F, Prefetch, prefetch_related_objects
 from django.utils.crypto import salted_hmac
 
 from question_bank.models import Item, ItemAudioBinding, QuestionSet, VisualAsset
@@ -37,6 +37,22 @@ def load_question(set_id, section, exam_format, position):
     return _load_questions(set_id, section, exam_format, position)[position]
 
 
+def load_placement_questions(set_id, section, positions):
+    return _load_questions(set_id, section, "pbt", placement_positions=positions)
+
+
+def _placement_items(source, published, wanted):
+    # Preserve whole-form readiness checks without loading other passages, transcripts or explanations.
+    checks = source.filter(set_id__in=published.values("pk")).exclude(position__in=wanted).only(
+        "position", "exam_format", "section", "review_status", "correct_answer", "item_type", "choices", "content_hash",
+    ).annotate(fallback_choices=F("content_json__choices"))
+    items = list(checks)
+    if not items:
+        raise BankNotReady("set_unavailable")
+    items.extend(source.filter(position__in=wanted))
+    return sorted(items, key=lambda item: item.position or 0)
+
+
 def public_version(snapshot):
     version = snapshot.get("_itemVersion")
     if version:
@@ -67,9 +83,10 @@ def mixed_group_positions(items):
     return mixed
 
 
-def _load_questions(set_id, section, exam_format, position=None):
-    if not QuestionSet.objects.filter(pk=set_id, exam_format=exam_format, section=section,
-            review_status__in=["reviewed", "pilot", "active"], published_at__isnull=False).exists():
+def _load_questions(set_id, section, exam_format, position=None, *, placement_positions=None):
+    published = QuestionSet.objects.filter(pk=set_id, exam_format=exam_format, section=section,
+        review_status__in=["reviewed", "pilot", "active"], published_at__isnull=False)
+    if placement_positions is None and not published.exists():
         raise BankNotReady("set_unavailable")
     count = EXAM_FORMATS[exam_format]["question_count"]
     positions = list(range(1, count + 1))
@@ -90,24 +107,38 @@ def _load_questions(set_id, section, exam_format, position=None):
             if item_type.startswith("paired_"):
                 positions = [pos for pos, kind in layout if kind == item_type]
         source = source.filter(position__in=positions)
-    items = list(source.prefetch_related(
-        Prefetch("visual_assets", queryset=VisualAsset.objects.filter(is_current=True).order_by("created_at", "visual_asset_id")),
-        Prefetch("audio_bindings", queryset=ItemAudioBinding.objects.filter(is_current=True, audio_asset__deleted_at__isnull=True).select_related("audio_asset").order_by("created_at", "binding_id")),
-    ))
+    visuals = VisualAsset.objects.filter(is_current=True).order_by("created_at", "visual_asset_id")
+    audio = ItemAudioBinding.objects.filter(is_current=True, audio_asset__deleted_at__isnull=True).select_related("audio_asset").order_by("created_at", "binding_id")
+    if placement_positions is not None:
+        items = _placement_items(source, published, placement_positions)
+        visuals = visuals.only("item_id", "content_hash", "storage_url", "visual_role", "option_number", "file_sha256")
+        audio = audio.none() if section == "reading" else audio.only(
+            "item_id", "content_hash", "audio_asset__storage_url", "audio_asset__file_sha256")
+    else:
+        items = list(source)
     if [item.position for item in items] != positions:
         raise BankNotReady(f"requires_{count}_questions")
+    prefetch_related_objects(items,
+        Prefetch("visual_assets", queryset=visuals, to_attr="current_visuals"),
+        Prefetch("audio_bindings", queryset=audio, to_attr="current_audio"),
+    )
     result = {}
     for item in items:
+        check_only = placement_positions is not None and item.position not in placement_positions
+        if placement_positions is not None and not check_only and item.item_type.startswith("paired_"):
+            raise BankNotReady("invalid_question_group")
         if item.exam_format != exam_format or item.section != section or item.review_status not in ("reviewed", "pilot", "active") or item.correct_answer not in (1, 2, 3, 4):
             raise BankNotReady("invalid_question")
-        content = item.content_json if isinstance(item.content_json, dict) else {}
+        content = {"choices": item.fallback_choices} if check_only else item.content_json
+        if not isinstance(content, dict):
+            content = {}
         choices = item.choices
         if not isinstance(choices, list) or len(choices) != 4 or not all(isinstance(c, str) for c in choices):
             choices = content.get("choices")
         visuals = {}
         material = ""
         media_versions = {}
-        for asset in item.visual_assets.all():
+        for asset in item.current_visuals:
             if asset.content_hash != item.content_hash:
                 continue
             url = media_url(asset.storage_url)
@@ -125,7 +156,7 @@ def _load_questions(set_id, section, exam_format, position=None):
         elif not isinstance(choices, list) or len(choices) != 4 or not all(isinstance(c, str) and c.strip() for c in choices):
             raise BankNotReady("invalid_choices")
         audio_url = ""
-        for binding in item.audio_bindings.all():
+        for binding in item.current_audio:
             if section == "listening" and binding.content_hash == item.content_hash:
                 audio_url = media_url(binding.audio_asset.storage_url)
                 media_versions["audio"] = [str(binding.pk), str(binding.audio_asset_id), binding.audio_asset.file_sha256]
@@ -134,6 +165,8 @@ def _load_questions(set_id, section, exam_format, position=None):
         material_positions = (4, 5, 6, 7) if exam_format == "ibt" else (10,)
         if section == "reading" and item.position in material_positions and not material:
             raise BankNotReady("missing_material_image")
+        if check_only:
+            continue
         listening = section == "listening"
         prompt = text(content.get("question_prompt"))
         if not prompt:

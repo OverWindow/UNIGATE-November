@@ -2,6 +2,7 @@
 
 import math
 from collections.abc import Iterable
+from functools import lru_cache
 
 
 def _check_number(value):
@@ -51,6 +52,12 @@ def estimate(responses: Iterable[tuple[float, bool]]) -> tuple[float, float]:
     return mean, math.sqrt(variance)
 
 
+# Across all 20-answer windows each form spans 561 points (-28 to 28).
+@lru_cache(maxsize=2048)
+def _expected_correct(items, theta):
+    return sum(math.exp(-_softplus(b - theta)) for b in items)
+
+
 def expected_score(responses: Iterable[tuple[float, bool]], difficulties: Iterable[float]) -> int:
     """Average the form's expected percent correct over the full posterior."""
     items = tuple(difficulties)
@@ -59,10 +66,7 @@ def expected_score(responses: Iterable[tuple[float, bool]], difficulties: Iterab
     for b in items:
         _check_number(b)
     grid, weights, total = _posterior(responses)
-    expected = math.fsum(
-        w * sum(math.exp(-_softplus(b - theta)) for b in items)
-        for theta, w in zip(grid, weights)
-    )
+    expected = math.fsum(w * _expected_correct(items, theta) for theta, w in zip(grid, weights))
     return round(100 * expected / (total * len(items)))
 
 

@@ -4,6 +4,8 @@ import { ArrowRight, BookOpenCheck, Headphones, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/app/providers";
+import { abilityCopy } from "@/app/settings/ability/copy";
+import { gradeText, projection } from "@/app/settings/ability/projection";
 import { abilityTitle } from "@/app/settings/ability/title";
 import { trackEvent } from "@/lib/analytics";
 import { authContent } from "@/lib/auth/auth-content";
@@ -11,15 +13,15 @@ import { localizedPath } from "@/lib/locale-path";
 import useRouter from "@/lib/use-navigation-router";
 import {
   getAbilities, PbtError, startLevelTest, submitLevelAnswer,
-  type Abilities, type Exam, type Placement, type Section,
+  type Abilities, type Placement, type Section,
 } from "@/lib/exam/pbt-api";
 import { pbtContent } from "@/lib/exam/pbt-content";
 import { readingLevelCopy } from "@/lib/exam/reading-level";
 import ListeningPlayer from "./ListeningPlayer";
 import PbtQuestion from "./PbtQuestion";
 
-export default function ReadingLevel({ exams = [], home = false, section = "reading" }: {
-  exams?: Exam[]; home?: boolean; section?: Section;
+export default function ReadingLevel({ home = false, section = "reading" }: {
+  home?: boolean; section?: Section;
 }) {
   const { language, user, refreshSession } = useApp();
   const router = useRouter();
@@ -49,9 +51,8 @@ export default function ReadingLevel({ exams = [], home = false, section = "read
     (abilities?.reading.status === "completed" && abilities.listening.status === "completed");
   const paused = placement?.status === "in_progress" ||
     (abilities && !completed && (abilities.reading.status !== "not_started" || abilities.listening.status !== "not_started"));
-  const recommended = exams.find(exam => exam.id === summary?.recommendedExamId && exam.accessible);
 
-  function trackChoice(contentId: "login" | "signup" | "start" | "resume" | "recommended_exam" | "my_skills" | "listening_audio") {
+  function trackChoice(contentId: "login" | "signup" | "start" | "resume" | "my_skills" | "listening_audio") {
     trackEvent("select_content", {
       content_type: "level_test", content_id: contentId,
       page_location: window.location.origin + (home ? "/" : "/pbt"), page_referrer: "",
@@ -179,12 +180,13 @@ export default function ReadingLevel({ exams = [], home = false, section = "read
   </>;
 
   const Icon = section === "reading" ? BookOpenCheck : Headphones;
+  const ability = abilityCopy[language];
+  const estimate = abilities?.topik ? projection(abilities.topik, "") : null;
   return <section id="reading-level" tabIndex={-1} className="reading-level" aria-labelledby="reading-level-title">
     <Icon size={27} aria-hidden="true" />
     <div className="reading-level-copy" aria-live="polite">
       <h2 id="reading-level-title">{summary?.level != null ? t.level[section] : loginRequired ? t.finished : t.title}
         {summary?.level != null && <strong>Lv. {summary.level}</strong>}
-        {summary?.band && <span>{t.recommended} · {t[summary.band]}</span>}
       </h2>
       {loadFailed ? <p role="alert">{p.error}</p>
         : summary?.level != null ? <>
@@ -192,7 +194,10 @@ export default function ReadingLevel({ exams = [], home = false, section = "read
             aria-valuemin={1} aria-valuemax={100} aria-valuenow={summary.level}>
             <span style={{ width: `${summary.level}%` }} />
           </div>
-          <p>{t.estimate}</p><p>{t.update}</p>
+          {estimate && <div className="reading-level-estimate">
+            <span>TOPIK II PBT {ability.total} <strong>{estimate.minScore}–{estimate.maxScore} / 300</strong></span>
+            <span>{ability.estimate} <strong>{gradeText(ability, estimate.minGrade, estimate.maxGrade)}</strong></span>
+          </div>}
         </>
         : loginRequired ? <p>{t.signIn}</p>
         : paused ? <p>{t.paused}</p>
@@ -202,12 +207,6 @@ export default function ReadingLevel({ exams = [], home = false, section = "read
       {action}
       {user && !completed && <Link className="text-link" href={resultPath}
         onClick={() => trackChoice("my_skills")}>{abilityTitle[language]}</Link>}
-      {completed && recommended && <button type="button" className="text-link" onClick={() => {
-        trackChoice("recommended_exam");
-        const card = document.getElementById(`exam-${recommended.id}`);
-        card?.focus({ preventScroll: true });
-        card?.scrollIntoView({ block: "center" });
-      }}>{t.practice[section]}<ArrowRight size={16} aria-hidden="true" /></button>}
     </div>
     {modal}
   </section>;

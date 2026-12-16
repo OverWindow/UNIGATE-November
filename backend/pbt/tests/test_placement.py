@@ -11,8 +11,10 @@ from django.utils import timezone
 from accounts.models import DemoAccess
 from item_stats import listening_scale, reading_scale
 from item_stats.reading import estimate, level
-from question_bank.models import Item
-from ..bank import load_set
+from question_bank.models import Item, ItemAudioBinding, VisualAsset
+from .. import bank
+from ..ability import PLACEMENT
+from ..bank import BankNotReady, load_placement_questions, load_set
 from ..models import Attempt, Ability, AbilityResponse
 from .test_core import BankFixtures
 
@@ -65,6 +67,44 @@ class PlacementFixtures(BankFixtures):
 
 @override_settings(TOPIQ_GA4_API_SECRET="")
 class PlacementTests(PlacementFixtures, TransactionTestCase):
+    def test_placement_builds_only_candidates_with_identical_versions(self):
+        for source, queries in ((self.reading, 3), (self.listening, 4)):
+            with self.subTest(section=source.section):
+                wanted = PLACEMENT[source.section]
+                expected = {q["position"]: q for q in load_set(source.pk, source.section) if q["position"] in wanted}
+                with patch.object(bank, "_digest", wraps=bank._digest) as digest, self.assertNumQueries(queries):
+                    questions = load_placement_questions(source.pk, source.section, wanted)
+                self.assertEqual(digest.call_count, len(wanted))
+                self.assertEqual(questions, expected)
+
+    def test_placement_still_checks_other_items_and_media(self):
+        other = self.reading.items.filter(position=50)
+        other.update(choices=[], content_json={"choices": ["a", "b", "c", "d"]})
+        load_placement_questions(self.reading.pk, "reading", PLACEMENT["reading"])
+        other.update(content_json={})
+        with self.assertRaisesRegex(BankNotReady, "invalid_choices"):
+            load_placement_questions(self.reading.pk, "reading", PLACEMENT["reading"])
+        other.update(choices=["a", "b", "c", "d"])
+        VisualAsset.objects.filter(item__set=self.reading, item__position=10).update(is_current=False)
+        with self.assertRaisesRegex(BankNotReady, "missing_material_image"):
+            load_placement_questions(self.reading.pk, "reading", PLACEMENT["reading"])
+        ItemAudioBinding.objects.filter(item__set=self.listening, item__position=50).update(is_current=False)
+        with self.assertRaisesRegex(BankNotReady, "missing_audio"):
+            load_placement_questions(self.listening.pk, "listening", PLACEMENT["listening"])
+
+    def test_placement_requires_published_complete_layout_and_standalone_candidates(self):
+        wanted = PLACEMENT["reading"]
+        self.reading.items.filter(position=wanted[0]).update(item_type="paired_test")
+        with self.assertRaisesRegex(BankNotReady, "invalid_question_group"):
+            load_placement_questions(self.reading.pk, "reading", wanted)
+        self.reading.items.filter(position=50).update(position=None)
+        with self.assertRaisesRegex(BankNotReady, "requires_50_questions"):
+            load_placement_questions(self.reading.pk, "reading", wanted)
+        self.reading.review_status = "draft"
+        self.reading.save(update_fields=["review_status"])
+        with self.assertRaisesRegex(BankNotReady, "set_unavailable"):
+            load_placement_questions(self.reading.pk, "reading", wanted)
+
     def test_placement_paths_and_account_isolation(self):
         self.assertEqual(self.client.get(ME).json()["status"], "not_started")
         for path, expected, group in [

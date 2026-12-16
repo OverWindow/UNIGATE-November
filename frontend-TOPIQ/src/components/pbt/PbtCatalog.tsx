@@ -96,7 +96,7 @@ export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFo
       </div>
       {/* Loading the catalog can finalize expired attempts and update both levels. */}
       {examFormat === "pbt" && !user?.isDemo && (!user || !loading) &&
-        <ReadingLevel key={user?.id ?? "guest"} section={section} exams={sectionExams} />}
+        <ReadingLevel key={user?.id ?? "guest"} section={section} />}
       <div className="pbt-modes">
         {(["practice", "timed"] as const).map(value => <button className="pbt-mode" type="button" key={value} aria-pressed={mode === value} onClick={() => setMode(value)}>
           <span className="pbt-radio" /><span><strong>{t[value]}</strong><small>{value === "practice" ? t.practiceHint : timedHint}</small></span>

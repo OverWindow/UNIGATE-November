@@ -10,10 +10,10 @@ import { claimReadingTest, getAbilities, PbtError, type Abilities, type AbilityS
 import { pbtContent, pbtErrorMessage } from "@/lib/exam/pbt-content";
 import { languageTag, localizedPath } from "@/lib/locale-path";
 import { abilityCopy } from "./copy";
-import { projection, thresholds } from "./projection";
+import { gradeText, projection, thresholds } from "./projection";
 import styles from "./ability.module.css";
 
-function track(action: "view" | "login" | "signup" | "start" | "resume" | "history" | "writing" | "reset" | Section) {
+function track(action: "view" | "login" | "signup" | "start" | "resume" | "history" | "writing" | "reset") {
   const page = { page_location: window.location.origin + "/settings/ability", page_referrer: "" };
   if (action === "view") trackEvent("view_abilities", page);
   else trackEvent("select_content", { content_type: "my_skills", content_id: action, ...page });
@@ -132,11 +132,6 @@ function MemberDashboard({ claim }: { claim: boolean }) {
   </div>;
 }
 
-function gradeText(t: typeof abilityCopy.ko, min: number, max: number) {
-  const label = (n: number) => n === 0 ? t.below : t.grade.replace("{n}", String(n));
-  return min === max ? label(min) : `${label(min)} – ${label(max)}`;
-}
-
 function GuestSummary({ guest }: { guest: NonNullable<Abilities["guestResult"]> }) {
   const { language } = useApp();
   const t = abilityCopy[language];
@@ -161,7 +156,7 @@ function Estimate({ topik }: { topik: NonNullable<Abilities["topik"]> }) {
 
   return <section className={styles.estimate}>
     <div>
-      <h2><ChartNoAxesColumn size={20} aria-hidden="true" />TOPIK II PBT · {t.estimate}</h2>
+      <h2><ChartNoAxesColumn size={20} aria-hidden="true" />TOPIK II PBT {t.estimate}</h2>
       <div className={styles.output} aria-live="polite" aria-atomic="true">
         <strong>{result ? gradeText(t, result.minGrade, result.maxGrade) : "—"}</strong>
         <span>{t.total} <b>{result ? result.minScore === result.maxScore ? result.minScore
@@ -211,14 +206,10 @@ function SkillCard({ section, skill }: { section: Section; skill: AbilitySummary
   const { language } = useApp();
   const t = abilityCopy[language];
   const p = pbtContent[language];
-  const reading = section === "reading";
-  const Icon = reading ? BookOpen : Headphones;
+  const Icon = section === "reading" ? BookOpen : Headphones;
   const delta = skill.level !== null && skill.initialLevel !== null ? skill.level - skill.initialLevel : null;
   return <article className={styles.card} data-section={section}>
-    <div className={styles.cardHeading}>
-      <h3><Icon size={19} aria-hidden="true" />{p[section]}</h3>
-      {skill.band && <span>{t.difficulty} · {t[skill.band]}</span>}
-    </div>
+    <h3><Icon size={19} aria-hidden="true" />{p[section]}</h3>
     {skill.level === null ? <p className={styles.pending}>
       {skill.answeredCount > 0 && <b className="block">{t.answers} · {skill.answeredCount}</b>}
       {t.incomplete}
@@ -240,13 +231,8 @@ function SkillCard({ section, skill }: { section: Section; skill: AbilitySummary
         <div><dt>{t.score}</dt><dd>{skill.expectedScore ?? "—"} <small>/ 100</small></dd></div>
       </dl>
     </>}
-    <div className={styles.cardFooter}>
-      {skill.updatedAt && <time dateTime={skill.updatedAt}>{t.updated} {new Date(skill.updatedAt).toLocaleDateString(languageTag(language))}</time>}
-      {skill.recommendedExamId &&
-        <Link className="text-link" href={localizedPath(`/pbt?section=${section}#exam-${skill.recommendedExamId}`, language)}
-          onClick={() => track(section)}>
-          {reading ? t.readingPractice : t.listeningPractice}<ArrowRight size={16} aria-hidden="true" />
-        </Link>}
-    </div>
+    {skill.updatedAt && <time dateTime={skill.updatedAt}>
+      {t.updated} {new Date(skill.updatedAt).toLocaleDateString(languageTag(language))}
+    </time>}
   </article>;
 }

@@ -1,6 +1,12 @@
 import type { Abilities } from "@/lib/exam/pbt-api";
+import type { abilityCopy } from "./copy";
 
 export const thresholds = [120, 150, 190, 230] as const;
+
+export function gradeText(t: typeof abilityCopy.ko, min: number, max: number) {
+  const label = (n: number) => n === 0 ? t.below : t.grade.replace("{n}", String(n));
+  return min === max ? label(min) : `${label(min)} – ${label(max)}`;
+}
 
 export function projection(topik: NonNullable<Abilities["topik"]>, writing: string) {
   const { scoreSum, minGrade, maxGrade } = topik;

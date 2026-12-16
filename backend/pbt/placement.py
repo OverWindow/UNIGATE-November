@@ -8,12 +8,12 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.http import require_GET, require_POST
 
-from accounts.analytics import browser_client_id, track_after_commit
+from accounts.analytics import browser_client_id, event_batch
 from accounts.rate_limits import record_attempt, request_subject
 from item_stats.reading import band, level
 from .ability import (PLACEMENT, SCALES, combined_summary, difficulty, evidence, import_history,
                       lock_learner, next_position, projected_points, refresh, score, summary)
-from .bank import BankNotReady, load_set
+from .bank import BankNotReady, load_placement_questions
 from .models import Ability, AbilityResponse
 from .views import available, payload, published_exams, response
 
@@ -29,7 +29,7 @@ def questions_for(exam):
         raise BankNotReady
     section = exam.section
     wanted = PLACEMENT[section]
-    questions = {q["position"]: q for q in load_set(exam.source_set_id, section) if q["position"] in wanted}
+    questions = load_placement_questions(exam.source_set_id, section, wanted)
     for position in wanted:
         q = questions.get(position)
         if not q or q["snapshot"].get("groupId"):
@@ -142,10 +142,10 @@ def progress(request, *, answering):
             limited["Retry-After"] = str(wait)
             return limited
     try:
-        with transaction.atomic():
+        with transaction.atomic(), event_batch(browser_client_id(request)) as track:
             if not request.user.is_authenticated or data.get("claim"):
-                return guest_progress(request, data, combined)
-            return member_progress(request, data, combined)
+                return guest_progress(request, data, combined, track)
+            return member_progress(request, data, combined, track)
     except BankNotReady:
         return response({"error": "placement_unavailable"}, 503)
 
@@ -161,7 +161,7 @@ def question_state(owner, section, question, count, combined):
     return response(result)
 
 
-def member_progress(request, data, combined):
+def member_progress(request, data, combined, track):
     user_id = request.user.pk
     lock_learner(user_id)
     count = 0
@@ -188,8 +188,8 @@ def member_progress(request, data, combined):
         if not profile:
             profile = Ability(user_id=user_id, section=section, scale_version=SCALES[section].VERSION)
             rows = import_history(profile, exam)
-            track_after_commit(browser_client_id(request), "level_start", level_name=f"{section}_placement")
-            refresh(profile, rows, request)
+            track("level_start", level_name=f"{section}_placement")
+            refresh(profile, rows, track)
         position = next_position(section, rows)
         if data:
             if not position or not matches(user_id, section, questions[position]["snapshot"]["_itemVersion"], data):
@@ -198,7 +198,7 @@ def member_progress(request, data, combined):
             row.save()
             rows.append(row)
             profile.placement_state[str(position)] = data["selectedOption"]
-            refresh(profile, rows, request)
+            refresh(profile, rows, track)
             data = {}
             position = next_position(section, rows)
         count += len(rows)
@@ -218,7 +218,7 @@ def save_guest(session, data):
     session.save(update_fields=["session_data"])
 
 
-def guest_progress(request, data, combined):
+def guest_progress(request, data, combined, track):
     # Keep 24-hour reading-only sessions usable across a deployment.
     claim = data.get("claim")
     legacy = not combined or (claim and not request.session.get("combined_placement"))
@@ -241,7 +241,7 @@ def guest_progress(request, data, combined):
         session = Session.objects.create(session_key=secrets.token_hex(16), session_data=Session.objects.encode(saved),
                                          expire_date=timezone.now() + timedelta(hours=24))
         request.session[pointer] = session.pk
-        track_after_commit(browser_client_id(request), "level_start", level_name="reading_placement")
+        track("level_start", level_name="reading_placement")
 
     count = 0
     attempts = {}
@@ -265,9 +265,9 @@ def guest_progress(request, data, combined):
                 rows.append(graded_response(None, section, questions[position], option, now))
                 position = next_position(section, rows)
                 if not position:
-                    track_after_commit(browser_client_id(request), "level_end", level_name=f"{section}_placement", success=1)
+                    track("level_end", level_name=f"{section}_placement", success=1)
                     if section == "reading" and combined:
-                        track_after_commit(browser_client_id(request), "level_start", level_name="listening_placement")
+                        track("level_start", level_name="listening_placement")
                 data = {}
             elif submitted and str(submitted) in answers and answers[str(submitted)][0] == option:
                 data = {}
@@ -278,17 +278,30 @@ def guest_progress(request, data, combined):
             return question_state(session.pk, section, questions[position], count, combined)
         attempts[section] = (exam, rows, answers)
     if claim:
-        return claim_result(request, session, attempts, combined)
+        return claim_result(request, session, attempts, combined, track)
     if data:
         return response({"error": "question_changed"}, 409)
     return response({"status": "login_required", "answeredCount": count})
 
 
-def claim_result(request, session, attempts, combined):
+def separate_guest_result(attempts):
+    results = {}
+    for section, (exam, rows, _) in attempts.items():
+        theta, _ = score(rows)
+        if "listening" not in attempts:
+            return {"level": level(theta), "band": band(theta)}
+        results[section] = {
+            "status": "completed", "level": level(theta), "initialLevel": level(theta), "band": band(theta),
+            "expectedScore": projected_points(section, rows), "answeredCount": len(rows),
+            "updatedAt": rows[-1].answered_at.isoformat(), "recommendedExamId": str(exam.pk),
+        }
+    return combined_summary(results["reading"], results["listening"])
+
+
+def claim_result(request, session, attempts, combined, track):
     user_id = request.user.pk
     lock_learner(user_id)
     separate = False
-    results = {}
     for section, (exam, rows, answers) in attempts.items():
         profile = Ability.objects.filter(user_id=user_id, section=section).first()
         if profile is None:
@@ -300,24 +313,14 @@ def claim_result(request, session, attempts, combined):
             for row in new:
                 profile.placement_state[str(row.position)] = answers[str(row.position)][0]
             previous.extend(AbilityResponse.objects.bulk_create(new))
-            refresh(profile, previous, request=None)
+            refresh(profile, previous)
         else:
             separate = True
-        theta, _ = score(rows)
-        results[section] = {
-            "status": "completed", "level": level(theta), "initialLevel": level(theta), "band": band(theta),
-            "expectedScore": projected_points(section, rows), "answeredCount": len(rows),
-            "updatedAt": rows[-1].answered_at.isoformat(), "recommendedExamId": str(exam.pk),
-        }
 
-    guest_result = None
-    if separate:
-        if "listening" in results:
-            guest_result = combined_summary(results["reading"], results["listening"])
-        else:
-            guest_result = {k: results["reading"][k] for k in ("level", "band")}
+    # Overlap in either section requires a separate summary for both.
+    guest_result = separate_guest_result(attempts) if separate else None
     save_guest(session, {"claimedBy": user_id, "guestResult": guest_result})
-    track_after_commit(browser_client_id(request), "ability_result_claim" if "listening" in results else "reading_result_claim")
+    track("ability_result_claim" if "listening" in attempts else "reading_result_claim")
     if combined:
         return overview(user_id, guest_result)
     return reading_state(profile, exam, guest_result=guest_result)

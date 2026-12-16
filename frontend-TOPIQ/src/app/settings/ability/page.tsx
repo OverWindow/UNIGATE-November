@@ -5,6 +5,7 @@ import { localizedPath } from "@/lib/locale-path";
 import { requestLanguage } from "@/lib/seo";
 import AbilityDashboard from "./AbilityDashboard";
 import { abilityTitle } from "./title";
+import styles from "./ability.module.css";
 
 export async function generateMetadata() {
   const language = await requestLanguage();
@@ -18,7 +19,7 @@ export default async function AbilityPage({ searchParams }: { searchParams: Prom
     <Link className="text-link mb-4" href={localizedPath("/settings", language)}>
       <ArrowLeft size={16} aria-hidden="true" />{landingContent[language].footer.settings}
     </Link>
-    <h1 className="section-heading">{abilityTitle[language]}</h1>
+    <h1 className={`section-heading ${styles.pageTitle}`}>{abilityTitle[language]}</h1>
     <div className="mt-7"><AbilityDashboard claim={claim} /></div>
   </>;
 }

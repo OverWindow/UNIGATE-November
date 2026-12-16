@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from contextlib import contextmanager
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -34,15 +35,27 @@ def send_event(query, body):
         logger.warning("TOPIQ GA4 event delivery failed")
 
 
-def track_after_commit(analytics_id, name, **params):
+@contextmanager
+def event_batch(analytics_id):
+    events = []
+
+    def track(name, **params):
+        if settings.TOPIQ_GA4_DEBUG:
+            params.update(debug_mode=True, engagement_time_msec=1)
+        events.append({"name": name, "params": params})
+
+    yield track
     secret = settings.TOPIQ_GA4_API_SECRET
-    if not analytics_id or not secret:
+    if not events or not analytics_id or not secret:
         return
-    if settings.TOPIQ_GA4_DEBUG:
-        params.update(debug_mode=True, engagement_time_msec=1)
     query = urlencode({"measurement_id": MEASUREMENT_ID, "api_secret": secret})
-    body = json.dumps({"client_id": analytics_id, "events": [{"name": name, "params": params}]}).encode()
+    body = json.dumps({"client_id": analytics_id, "events": events}).encode()
     transaction.on_commit(lambda: send_event(query, body), robust=True)
+
+
+def track_after_commit(analytics_id, name, **params):
+    with event_batch(analytics_id) as track:
+        track(name, **params)
 
 
 def track_purchase(purchase, *, discount=0, trial_conversion=False, renewal=False):

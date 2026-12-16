@@ -8,7 +8,7 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { abilityCopy } from "../src/app/settings/ability/copy.ts";
-import { projection, thresholds } from "../src/app/settings/ability/projection.ts";
+import { gradeText, projection, thresholds } from "../src/app/settings/ability/projection.ts";
 import { abilityTitle } from "../src/app/settings/ability/title.ts";
 import { languages, localizedPath } from "../src/lib/locale-path.ts";
 
@@ -89,7 +89,7 @@ function dashboard({ user = { id: 1 }, language = "ko", claim = false, saved = a
       async getAbilities() { calls.push("get"); return saved; },
       async claimReadingTest() { calls.push("claim"); if (claimed instanceof Error) throw claimed; return claimed; },
     },
-    "./copy": { abilityCopy }, "./projection": { projection, thresholds }, "./ability.module.css": { default: {} },
+    "./copy": { abilityCopy }, "./projection": { gradeText, projection, thresholds }, "./ability.module.css": { default: {} },
   };
   const Dashboard = component("app/settings/ability/AbilityDashboard", imports);
   function render() {
@@ -163,8 +163,11 @@ test("the claim is sent once, retaining both guest and saved results and safe an
   const page = dashboard({ claim: true, claimed: { ...account, guestResult } });
   const html = await page.load();
   assert.deepEqual(page.calls, ["claim"]);
+  assert.match(html, /TOPIK II PBT 예상 급수/);
   assert.match(html, /이번 비회원 진단.*Lv\. 41.*내 계정 기록.*3급 – 4급.*142–172.*\+13.*-5/);
-  for (const section of ["reading", "listening"]) assert.ok(html.includes(`/pbt?section=${section}#exam-fixture`));
+  assert.doesNotMatch(html, /추천 난이도|표준|(?:읽기|듣기) 1회 연습|\/pbt\?section=/);
+  assert.equal(html.match(/예상 점수/g)?.length, 2);
+  assert.equal(html.match(/최근 반영 \d/g)?.length, 2);
   page.change("7");
   assert.match(page.render(), /3급 미만/);
   page.change("80");

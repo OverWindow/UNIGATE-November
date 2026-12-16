@@ -2,7 +2,7 @@
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from accounts.analytics import browser_client_id, track_after_commit
+from accounts.analytics import browser_client_id, event_batch
 from accounts.models import DemoAccess
 from item_stats import listening_scale, reading_scale
 from item_stats.reading import band, estimate, expected_score, level, topik_grade
@@ -85,7 +85,7 @@ def combined_summary(reading, listening):
     return result
 
 
-def refresh(profile, rows, request):
+def refresh(profile, rows, track=None):
     profile.answered_count = len(rows)
     if next_position(profile.section, rows) is None:
         profile.theta, profile.posterior_sd = score(rows)
@@ -93,10 +93,10 @@ def refresh(profile, rows, request):
             profile.initial_theta = profile.theta
             profile.placement_completed_at = timezone.now()
             profile.placement_state["initialCount"] = len(rows)
-            if request:
-                track_after_commit(browser_client_id(request), "level_end", level_name=f"{profile.section}_placement", success=1)
-        elif request:
-            track_after_commit(browser_client_id(request), f"{profile.section}_ability_update")
+            if track:
+                track("level_end", level_name=f"{profile.section}_placement", success=1)
+        elif track:
+            track(f"{profile.section}_ability_update")
     profile.save()
 
 
@@ -148,7 +148,8 @@ def apply_attempt(attempt, items, request):
         return
     rows = evidence(attempt.user_id, attempt.section)
     if add_exam_answers(profile, rows, items):
-        refresh(profile, rows, request)
+        with event_batch(browser_client_id(request) if request else None) as track:
+            refresh(profile, rows, track)
 
 
 def attempt_change(attempt):

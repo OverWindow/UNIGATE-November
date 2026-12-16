@@ -1,6 +1,7 @@
 import math
 import unittest
 
+from item_stats import listening_scale, reading, reading_scale
 from item_stats.reading import band, estimate, expected_score, level, topik_grade
 
 
@@ -44,9 +45,37 @@ class ReadingTests(unittest.TestCase):
         self.assertEqual(expected_score([], [1]), 30)
         self.assertEqual(expected_score([], [-1000]), 100)
         self.assertEqual(expected_score([], [1000]), 0)
-        for items in ([], [math.inf], [math.nan], [None]):
+        for items in ([], [math.inf], [math.nan], [None], [True]):
             with self.assertRaises(ValueError):
                 expected_score([(0, True)], items)
+
+    def test_expected_score_matches_direct_integration_for_both_forms(self):
+        for scale, positions in [(reading_scale, (7, 32, 26)), (listening_scale, (7, 14, 9))]:
+            items = tuple(b for _, b in scale.ITEMS.values())
+            for path in ("01", "10", "000", "001", "110", "111", "0" * 20, "1" * 20, "01" * 15):
+                with self.subTest(scale=scale.VERSION, path=path):
+                    questions = positions if len(path) <= 3 else tuple(scale.ITEMS)
+                    answers = [(scale.ITEMS[p][1], bit == "1") for p, bit in zip(questions, path)]
+                    grid, weights, total = reading._posterior(answers)
+                    direct = math.fsum(
+                        w * sum(math.exp(-reading._softplus(b - theta)) for b in items)
+                        for theta, w in zip(grid, weights)
+                    )
+                    expected = round(100 * direct / (total * len(items)))
+                    self.assertEqual(expected_score(iter(answers), iter(items)), expected)
+
+    def test_expected_score_reuses_grid_across_different_answers(self):
+        reading._expected_correct.cache_clear()
+        self.addCleanup(reading._expected_correct.cache_clear)
+        first = expected_score([(-2, True)], [0, 1])
+        initial = reading._expected_correct.cache_info()
+        second = expected_score([(2, True)], iter([0, 1]))
+        reused = reading._expected_correct.cache_info()
+        self.assertNotEqual(first, second)
+        self.assertEqual(reused.misses, initial.misses)
+        self.assertGreater(reused.hits, initial.hits)
+        self.assertNotEqual(expected_score([(2, True)], [0, 2]), second)
+        self.assertGreater(reading._expected_correct.cache_info().misses, reused.misses)
 
     def test_topik_ii_pbt_grade_boundaries(self):
         for total, grade in [(0, 0), (119, 0), (120, 3), (149, 3), (150, 4),

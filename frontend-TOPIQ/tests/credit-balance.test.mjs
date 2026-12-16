@@ -27,6 +27,8 @@ const imports = {
   "next/link": { default: ({ href, children, "data-plans-checkout": checkout, "aria-current": current }) =>
     React.createElement("a", { "data-plans-checkout": checkout, href, "aria-current": current }, children) },
   "@/app/providers": { useApp: () => session },
+  "@/app/settings/ability/copy": require("../src/app/settings/ability/copy.ts"),
+  "@/app/settings/ability/projection": require("../src/app/settings/ability/projection.ts"),
   "@/app/settings/ability/title": require("../src/app/settings/ability/title.ts"),
   "@/lib/seo": { requestLanguage: async () => session.language },
   "@/lib/use-navigation-router": { default: () => ({}) },
@@ -829,7 +831,7 @@ function readingCheck(t, home = false) {
   const modal = { open: false, showModal() { this.open = true; }, close() { this.open = false; this.onClose(); } };
   function render(section = "reading") {
     cursor = 0;
-    const tree = ReadingLevel({ home, section, exams: [{ id: "private", accessible: true }] });
+    const tree = ReadingLevel({ home, section });
     const [summary, controls, dialog] = home ? [tree.props.children[1], tree.props.children[0], tree.props.children[2]] : tree.props.children.slice(1);
     dialog.props.ref.current = modal;
     modal.onClose = dialog.props.onClose;
@@ -924,17 +926,16 @@ test("older guest links forward to My skills in the same language without carryi
   }
 });
 
-test("the PBT catalog shares one level lookup across both skills and links each to My skills", async t => {
+test("the PBT tabs share one TOPIK estimate and link to My skills without exam shortcuts", async t => {
   window.location = new URL("https://topiq.test/pbt?private#secret");
-  let focused, scrolled;
   const events = [];
   window.gtag = (...args) => events.push(args);
-  document.getElementById = id => ({ focus: () => { focused = id; }, scrollIntoView: () => { scrolled = id; } });
   globalThis.fetch = async path => {
     requests.push(path);
     return Response.json({
-      reading: { status: "completed", level: 84, band: "challenge" },
+      reading: { status: "completed", level: 84, band: "challenge", recommendedExamId: "private" },
       listening: { status: "completed", level: 51, band: "standard", recommendedExamId: "private" },
+      topik: { scoreSum: 112, minGrade: 3, maxGrade: 4 },
     });
   };
   const { render } = readingCheck(t);
@@ -942,20 +943,29 @@ test("the PBT catalog shares one level lookup across both skills and links each 
   cleanup();
   render().load();
   await setImmediate();
-  assert.match(renderToStaticMarkup(render().summary), /내 읽기 레벨.*Lv\. 84.*도전/);
+  for (const [section, heading] of [["reading", /내 읽기 레벨.*Lv\. 84/], ["listening", /내 듣기 레벨.*Lv\. 51/]]) {
+    const { summary, controls, action } = render(section);
+    const html = renderToStaticMarkup(summary);
+    assert.match(html, heading);
+    assert.match(html, /TOPIK II PBT 예상 총점.*142–172 \/ 300.*예상 급수.*3급 – 4급/);
+    assert.doesNotMatch(html, /추천 난이도|도전|표준|학습용 추정치|최근 20개/);
+    assert.doesNotMatch(renderToStaticMarkup(controls), /모의고사 1회 보기/);
+    assert.equal(action.props.href, "/settings/ability");
+  }
   const listening = render("listening");
-  assert.match(renderToStaticMarkup(listening.summary), /내 듣기 레벨.*Lv\. 51.*표준/);
   assert.match(renderToStaticMarkup(listening.summary), /role="meter".*aria-valuemax="100" aria-valuenow="51"/);
-  assert.equal(listening.action.props.href, "/settings/ability");
   listening.action.props.onClick();
-  listening.controls.props.children[2].props.onClick();
-  assert.equal(focused, "exam-private");
-  assert.equal(scrolled, focused);
+  for (const [language] of languagePaths) {
+    session.language = language;
+    const copy = imports["@/app/settings/ability/copy"].abilityCopy[language];
+    const html = renderToStaticMarkup(render().summary);
+    assert.ok(html.includes(copy.total) && html.includes(copy.estimate) && html.includes(copy.grade.replace("{n}", "4")));
+  }
   assert.deepEqual(requests, ["/api/me/abilities/"]);
-  assert.deepEqual(events, ["my_skills", "recommended_exam"].map(content_id => ["event", "select_content", {
-    content_type: "level_test", content_id, page_location: "https://topiq.test/pbt", page_referrer: "",
+  assert.deepEqual(events, [["event", "select_content", {
+    content_type: "level_test", content_id: "my_skills", page_location: "https://topiq.test/pbt", page_referrer: "",
     send_to: require("../src/lib/analytics.ts").GA_MEASUREMENT_ID,
-  }]));
+  }]]);
 });
 
 test("a member with reading completed resumes listening after a conflict and goes to My skills", async t => {
@@ -966,13 +976,14 @@ test("a member with reading completed resumes listening after a conflict and goe
   globalThis.fetch = async (path, options) => {
     if (path === "/api/csrf/") return Response.json({ csrfToken: "test" });
     requests.push([path, options.method, options.body && JSON.parse(options.body)]);
-    if (path === "/api/me/abilities/") return Response.json({ reading: { status: "completed", level: 68 }, listening: { status: "not_started" } });
+    if (path === "/api/me/abilities/") return Response.json({ reading: { status: "completed", level: 68 }, listening: { status: "not_started" }, topik: null });
     if (path === "/api/level-test/start/") return Response.json(check);
     return ++submits === 1 ? Response.json({ error: "stale" }, { status: 409 }) : Response.json({ status: "completed" });
   };
   const { render, modal, confirm, visits } = readingCheck(t);
   render().load();
   await setImmediate();
+  assert.doesNotMatch(renderToStaticMarkup(render().summary), /예상 총점|예상 급수|NaN/);
   assert.match(renderToStaticMarkup(render().action), /진단 이어하기/);
   const open = render().action.props.onClick;
   open(); open();

@@ -94,7 +94,9 @@ class CombinedPlacementTests(PlacementFixtures, TransactionTestCase):
         self.assertEqual(separate["topik"], {"scoreSum": 132, "minGrade": 4, "maxGrade": 5})
         self.assertEqual(result, guest.get(OVERVIEW).json())
         self.assertEqual(AbilityResponse.objects.count(), 5)
-        events = [json.loads(call.args[1])["events"][0] for call in send.call_args_list]
+        batches = [json.loads(call.args[1])["events"] for call in send.call_args_list]
+        self.assertEqual([len(batch) for batch in batches], [1, 2, 1, 1])
+        events = [event for batch in batches for event in batch]
         self.assertEqual(events, [
             {"name": "level_start", "params": {"level_name": "reading_placement"}},
             {"name": "level_end", "params": {"level_name": "reading_placement", "success": 1}},
@@ -111,10 +113,31 @@ class CombinedPlacementTests(PlacementFixtures, TransactionTestCase):
         self.user.save(update_fields=["email"])
         login = post(guest, "/api/auth/login/", {"email": self.user.email, "password": "synthetic-test-only"})
         self.assertEqual(login.status_code, 200)
-        result = post(guest, START, CLAIM).json()
+        with patch("pbt.placement.separate_guest_result") as separate:
+            result = post(guest, START, CLAIM).json()
+            separate.assert_not_called()
         self.assertNotIn("guestResult", result)
         self.assertEqual(result["topik"], {"scoreSum": 66, "minGrade": 0, "maxGrade": 3})
         self.assertEqual(guest.get(OVERVIEW).json(), result)
+
+    @override_settings(TOPIQ_GA4_API_SECRET="synthetic", TOPIQ_GA4_DEBUG=True)
+    @patch("accounts.analytics.send_event")
+    def test_history_can_complete_both_sections_in_one_committed_batch(self, send):
+        for exam, second in ((self.exam, 32), (self.listen_exam, 14)):
+            path = self.exam_answers([(7, 2), (second, 1)], exam=exam)
+            self.client.post(path + "submit/")
+        self.client.cookies["_ga"] = "GA1.1.123.456"
+        done = post(self.client, START, MODE).json()
+        self.assertEqual(done, {"status": "completed", "answeredCount": 4})
+        self.assertEqual(post(self.client, START, MODE).json(), done)
+        send.assert_called_once()
+        events = json.loads(send.call_args.args[1])["events"]
+        self.assertEqual(events, [
+            {"name": name, "params": {"level_name": section + "_placement", "debug_mode": True,
+                                      "engagement_time_msec": 1, **extra}}
+            for section in ("reading", "listening")
+            for name, extra in (("level_start", {}), ("level_end", {"success": 1}))
+        ])
 
     def test_legacy_guest_can_claim_reading_and_continue_listening(self):
         guest = Client()

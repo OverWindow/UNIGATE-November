@@ -10,9 +10,10 @@
 .reading-level-copy h2, .reading-level-change { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .reading-level-copy h2 { font-size: 18px; font-weight: 650; }
 .reading-level-copy h2 strong { color: #214fa8; font-size: 24px; }
-.reading-level-copy h2 span { font-size: 14px; color: #214fa8; }
-.reading-level-meter { height: 7px; max-width: 360px; margin-block: 10px 12px; border-radius: 4px; background: #d1def7; }
+.reading-level-meter { height: 7px; max-width: 360px; margin-top: 10px; border-radius: 4px; background: #d1def7; }
 .reading-level-meter span { display: block; height: 100%; border-radius: inherit; background: var(--color-primary); }
+.reading-level-estimate { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; color: #435879; font-size: 14px; }
+.reading-level-estimate strong { display: inline-block; margin-left: 3px; color: #214fa8; font-size: 16px; font-weight: 650; }
 .reading-level-copy p, .reading-level-actions [role="status"] { margin-top: 5px; color: #435879; font-size: 13px; line-height: 1.7; }
 .reading-level-copy, .reading-level-actions { word-break: var(--ui-word-break, keep-all); overflow-wrap: anywhere; }
 .reading-level-actions { display: grid; gap: 10px; justify-items: center; }

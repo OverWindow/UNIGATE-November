@@ -1,3 +1,5 @@
+:global(.section-space):has(.pageTitle) { padding-top: 32px; }
+
 .dashboard {
   display: grid;
   gap: 20px;
@@ -13,7 +15,7 @@
   line-height: 1.4;
 }
 
-.sectionTitle, .start, .cardHeading, .cardFooter, .control > div {
+.sectionTitle, .start, .control > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -113,12 +115,10 @@
 .control p strong { color: #a93119; }
 
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.card { --accent: #2d5ec5; --tint: #edf3ff; display: flex; flex-direction: column; }
-.card[data-section="listening"] { --accent: #00756a; --tint: #e6f6f3; }
-.cardHeading { flex-wrap: wrap; }
+.card { --accent: #2d5ec5; display: flex; flex-direction: column; }
+.card[data-section="listening"] { --accent: #00756a; }
 .card h3 { font-size: 19px; font-weight: 650; }
 .card h3 svg { color: var(--accent); }
-.cardHeading > span { padding: 5px 10px; border-radius: 8px; background: var(--tint); color: var(--accent); font-size: 13px; font-weight: 600; }
 .pending { margin: auto 0; padding-block: 32px; }
 .current { margin: 20px 0 14px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
 .current strong { font-size: 38px; line-height: 1.15; letter-spacing: -.045em; }
@@ -130,16 +130,20 @@
 .meter { height: 8px; background: #edf1f7; }
 .meter div { background: var(--accent); }
 .stats { margin: 22px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.stats:last-child { margin-bottom: 0; }
 .stats > div { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
-.stats dt, .stats small, .cardFooter time { color: var(--color-muted); font-size: 13px; font-weight: 400; }
+.stats dt, .stats small, .card time { color: var(--color-muted); font-size: 13px; font-weight: 400; }
 .stats dd { font-size: 20px; font-weight: 650; }
-.cardFooter:not(:empty) { flex-wrap: wrap; border-top: 1px solid #e7ecf3; padding-top: 12px; margin-top: auto; row-gap: 4px; }
-.cardFooter a { gap: 6px; color: var(--accent); }
+.card time { border-top: 1px solid #e7ecf3; padding-top: 12px; margin-top: auto; }
 
 @media (max-width: 860px) {
   .estimate { column-gap: 26px; }
   .start, .estimate, .guest, .card { padding: 22px; }
   .cards { gap: 14px; }
+}
+
+@media (max-width: 767px) {
+  :global(.section-space):has(.pageTitle) { padding-top: 24px; }
 }
 
 @media (max-width: 720px) {
