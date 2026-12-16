@@ -28,6 +28,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/api/auth/:path*", destination: `${backendOrigin.origin}/api/auth/:path*/` },
       { source: "/api/pbt/:path*", destination: `${backendOrigin.origin}/api/pbt/:path*/` },
+      { source: "/api/me/reading-ability/", destination: `${backendOrigin.origin}/api/me/reading-ability/` },
+      { source: "/api/me/abilities/", destination: `${backendOrigin.origin}/api/me/abilities/` },
+      { source: "/api/level-test/:path*", destination: `${backendOrigin.origin}/api/level-test/:path*/` },
       { source: "/api/ibt/:path*", destination: `${backendOrigin.origin}/api/ibt/:path*/` },
       { source: "/api/vocabulary/:path*", destination: `${backendOrigin.origin}/api/vocabulary/:path*/` },
       { source: "/api/writing/:path*", destination: `${backendOrigin.origin}/api/writing/:path*/` },

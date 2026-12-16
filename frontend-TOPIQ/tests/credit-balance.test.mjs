@@ -27,6 +27,7 @@ const imports = {
   "next/link": { default: ({ href, children, "data-plans-checkout": checkout, "aria-current": current }) =>
     React.createElement("a", { "data-plans-checkout": checkout, href, "aria-current": current }, children) },
   "@/app/providers": { useApp: () => session },
+  "@/app/settings/ability/title": require("../src/app/settings/ability/title.ts"),
   "@/lib/seo": { requestLanguage: async () => session.language },
   "@/lib/use-navigation-router": { default: () => ({}) },
 };
@@ -73,6 +74,9 @@ imports["@/components/PolicyDocument"] = load("components/PolicyDocument.tsx");
 const { default: TermsPage } = load("app/terms/page.tsx");
 const { default: PrivacyPage } = load("app/privacy/page.tsx");
 const { default: OpenSourceLicenses } = load("components/OpenSourceLicenses.tsx");
+imports["./PbtQuestion"] = { default: () => null };
+imports["./ListeningPlayer"] = load("components/pbt/ListeningPlayer.tsx");
+imports["./ReadingLevel"] = load("components/pbt/ReadingLevel.tsx");
 const { default: PbtCatalog } = load("components/pbt/PbtCatalog.tsx");
 imports["./SettingsLinks"] = load("app/settings/SettingsLinks.tsx");
 const { default: SettingsPage } = load("app/settings/page.tsx");
@@ -785,6 +789,227 @@ test("exam history waits for sign-in and preserves the localized return path", a
   await setImmediate();
   assert.deepEqual(requests, ["/api/pbt/attempts/?format=all&page=1"]);
   page.unmount();
+});
+
+test("guests can start a reading check from home and PBT in every language, excluding IBT and demo sessions", () => {
+  imports["../pbt/ReadingLevel"] = imports["./ReadingLevel"];
+  for (const name of ["./HomeCards", "./InteractiveDots", "./LandingCharacter", "./ProductFilm"]) imports[name] = { default: () => null };
+  imports["../../../public/brand/niied-logo.png"] = imports["./LandingPage.module.css"] = { default: {} };
+  const { default: LandingPage } = load("components/landing/LandingPage.tsx");
+  for (const [language] of languagePaths) {
+    session.language = language;
+    session.user = null;
+    session.status = "anonymous";
+    const t = require("../src/lib/exam/reading-level.ts").readingLevelCopy[language];
+    const home = () => renderToStaticMarkup(React.createElement(LandingPage));
+    const catalog = examFormat => renderToStaticMarkup(React.createElement(PbtCatalog, { examFormat }));
+    for (const html of [home(), catalog("pbt")]) {
+      assert.ok(html.includes(t.start) && html.includes(t.guestIntro));
+      assert.doesNotMatch(html, /reading-level-meter|login\?next=/);
+    }
+    assert.doesNotMatch(catalog("ibt"), /id="reading-level"/);
+    session.status = "authenticated";
+    session.user = { id: 1, isDemo: true };
+    assert.doesNotMatch(catalog("pbt"), /id="reading-level"/);
+    assert.doesNotMatch(home(), /id="reading-test-title"/);
+  }
+});
+
+function readingCheck(t, home = false) {
+  const { default: ReadingLevel } = imports["./ReadingLevel"];
+  const state = [], visits = [];
+  let cursor;
+  t.mock.method(imports["@/lib/use-navigation-router"], "default", () => ({ push: path => visits.push(path) }));
+  t.mock.method(imports.react, "useRef", initial => state[cursor++] ??= { current: initial });
+  t.mock.method(imports.react, "useState", initial => {
+    const i = cursor++;
+    if (!(i in state)) state[i] = initial;
+    return [state[i], value => { state[i] = value; }];
+  });
+  const modal = { open: false, showModal() { this.open = true; }, close() { this.open = false; this.onClose(); } };
+  function render(section = "reading") {
+    cursor = 0;
+    const tree = ReadingLevel({ home, section, exams: [{ id: "private", accessible: true }] });
+    const [summary, controls, dialog] = home ? [tree.props.children[1], tree.props.children[0], tree.props.children[2]] : tree.props.children.slice(1);
+    dialog.props.ref.current = modal;
+    modal.onClose = dialog.props.onClose;
+    const [load, focus] = effects.splice(0);
+    focus();
+    return {
+      load, summary, action: home ? controls : controls.props.children[0], controls,
+      heading: dialog.props.children[0], body: dialog.props.children[2],
+    };
+  }
+  async function confirm() {
+    const [, , question, actions] = render().body.props.children;
+    assert.ok(actions.props.children[1].props.disabled);
+    question.props.onAnswer(question.props.question.position, { selectedOption: 3 });
+    const submit = render().body.props.children[3].props.children[1];
+    assert.equal(submit.props.disabled, false);
+    submit.props.onClick(); submit.props.onClick();
+    await setImmediate();
+  }
+  return { render, modal, confirm, visits };
+}
+
+test("home checks cover reading and listening, stop audio when closed and require login before results", async t => {
+  session.user = null;
+  session.status = "anonymous";
+  const events = [];
+  window.location = new URL("https://topiq.test/?private#secret");
+  window.gtag = (...args) => events.push(args);
+  let count = 0;
+  globalThis.fetch = async (path, options) => {
+    if (path === "/api/csrf/") return Response.json({ csrfToken: "test" });
+    const body = JSON.parse(options.body);
+    requests.push([path, options.method, body]);
+    if (path.endsWith("/answers/")) count++;
+    const section = count < 2 ? "reading" : "listening";
+    return Response.json(count === 4 ? { status: "login_required", answeredCount: count } :
+      { status: "in_progress", section, answeredCount: count, question: {
+        position: count % 2 + 1, version: "private" + count, audioUrl: count < 2 ? "" : "https://example.test/private.mp3",
+      } });
+  };
+  const { render, modal, confirm } = readingCheck(t, true);
+  render().load();
+  assert.deepEqual(requests, []);
+  render().action.props.onClick();
+  await setImmediate();
+  assert.match(renderToStaticMarkup(render().heading), /1 \/ 2 · 읽기/);
+  assert.ok(!render().body.props.children[1]);
+  await confirm();
+  await confirm();
+  assert.match(renderToStaticMarkup(render().heading), /2 \/ 2 · 듣기/);
+  const audio = render().body.props.children[1];
+  assert.equal(audio.props.children.type, imports["./ListeningPlayer"].default);
+  assert.equal(audio.props.children.props.url, "https://example.test/private.mp3");
+  assert.equal(audio.props.children.props.mode, undefined);
+  audio.props.onPlayingCapture(); audio.props.onPlayingCapture();
+  modal.close();
+  assert.ok(!render().body.props.children[1]);
+  render().action.props.onClick();
+  await setImmediate();
+  await confirm();
+  const nextAudio = render().body.props.children[1];
+  assert.notEqual(nextAudio.props.children.key, audio.props.children.key);
+  nextAudio.props.onPlayingCapture();
+  await confirm();
+  assert.ok(modal.open);
+  for (const [language, prefix] of languagePaths) {
+    session.language = language;
+    const html = renderToStaticMarkup(render().body);
+    const next = encodeURIComponent(prefix + "/settings/ability?placement=1");
+    assert.ok(html.includes(prefix + "/login?next=" + next));
+    assert.ok(html.includes(prefix + "/signup?next=" + next));
+    assert.doesNotMatch(html, /Lv\.|private|reading-level-meter/);
+  }
+  render().action.props.onClick();
+  assert.equal(requests.length, 6);
+  assert.deepEqual(requests[0], ["/api/level-test/start/", "POST", { mode: "combined" }]);
+  assert.ok(requests.every(([, , body]) => body.mode === "combined"));
+  assert.deepEqual(events.map(event => event[2].content_id), ["start", "listening_audio", "resume", "listening_audio", "login"]);
+  assert.ok(events.every(event => event[1] === "select_content" && event[2].page_location === "https://topiq.test/"));
+  assert.doesNotMatch(JSON.stringify(events), /private|secret|selectedOption|version/);
+});
+
+test("older guest links forward to My skills in the same language without carrying unrelated query parameters", t => {
+  const visits = [];
+  t.mock.method(imports["@/lib/use-navigation-router"], "default", () => ({ replace: path => visits.push(path) }));
+  window.location = new URL("https://topiq.test/pbt?placement=1&extra=ignored#reading-level");
+  for (const [language, prefix] of languagePaths) {
+    session.language = language;
+    renderToStaticMarkup(React.createElement(PbtCatalog));
+    effects.splice(0)[0]();
+    assert.equal(visits.pop(), prefix + "/settings/ability?placement=1");
+  }
+});
+
+test("the PBT catalog shares one level lookup across both skills and links each to My skills", async t => {
+  window.location = new URL("https://topiq.test/pbt?private#secret");
+  let focused, scrolled;
+  const events = [];
+  window.gtag = (...args) => events.push(args);
+  document.getElementById = id => ({ focus: () => { focused = id; }, scrollIntoView: () => { scrolled = id; } });
+  globalThis.fetch = async path => {
+    requests.push(path);
+    return Response.json({
+      reading: { status: "completed", level: 84, band: "challenge" },
+      listening: { status: "completed", level: 51, band: "standard", recommendedExamId: "private" },
+    });
+  };
+  const { render } = readingCheck(t);
+  const cleanup = render().load();
+  cleanup();
+  render().load();
+  await setImmediate();
+  assert.match(renderToStaticMarkup(render().summary), /내 읽기 레벨.*Lv\. 84.*도전/);
+  const listening = render("listening");
+  assert.match(renderToStaticMarkup(listening.summary), /내 듣기 레벨.*Lv\. 51.*표준/);
+  assert.match(renderToStaticMarkup(listening.summary), /role="meter".*aria-valuemax="100" aria-valuenow="51"/);
+  assert.equal(listening.action.props.href, "/settings/ability");
+  listening.action.props.onClick();
+  listening.controls.props.children[2].props.onClick();
+  assert.equal(focused, "exam-private");
+  assert.equal(scrolled, focused);
+  assert.deepEqual(requests, ["/api/me/abilities/"]);
+  assert.deepEqual(events, ["my_skills", "recommended_exam"].map(content_id => ["event", "select_content", {
+    content_type: "level_test", content_id, page_location: "https://topiq.test/pbt", page_referrer: "",
+    send_to: require("../src/lib/analytics.ts").GA_MEASUREMENT_ID,
+  }]));
+});
+
+test("a member with reading completed resumes listening after a conflict and goes to My skills", async t => {
+  const check = { status: "in_progress", section: "listening", answeredCount: 2,
+    question: { position: 1, version: "current", audioUrl: "https://example.test/current.mp3" } };
+  let submits = 0;
+  window.location = new URL("https://topiq.test/pbt?diagnose=1#reading-level");
+  globalThis.fetch = async (path, options) => {
+    if (path === "/api/csrf/") return Response.json({ csrfToken: "test" });
+    requests.push([path, options.method, options.body && JSON.parse(options.body)]);
+    if (path === "/api/me/abilities/") return Response.json({ reading: { status: "completed", level: 68 }, listening: { status: "not_started" } });
+    if (path === "/api/level-test/start/") return Response.json(check);
+    return ++submits === 1 ? Response.json({ error: "stale" }, { status: 409 }) : Response.json({ status: "completed" });
+  };
+  const { render, modal, confirm, visits } = readingCheck(t);
+  render().load();
+  await setImmediate();
+  assert.match(renderToStaticMarkup(render().action), /진단 이어하기/);
+  const open = render().action.props.onClick;
+  open(); open();
+  await setImmediate();
+  assert.ok(modal.open);
+  await confirm();
+  const error = render().body;
+  assert.equal(error.props.role, "alert");
+  error.props.children[1].props.onClick();
+  await setImmediate();
+  await confirm();
+  render();
+  assert.equal(modal.open, false);
+  assert.deepEqual(visits, ["/settings/ability"]);
+  const resume = ["/api/level-test/start/", "POST", { mode: "combined" }];
+  const answer = ["/api/level-test/answers/", "POST", { mode: "combined", version: "current", selectedOption: 3 }];
+  assert.deepEqual(requests, [["/api/me/abilities/", "GET", undefined], resume, answer, resume, answer]);
+});
+
+test("PBT results show only confirmed level changes and distinguish new answers from the scoring window", t => {
+  imports["./ListeningSession"] = { default: () => null };
+  const { default: PbtAttempt } = load("components/pbt/PbtAttempt.tsx");
+  let attempt;
+  t.mock.method(imports.react, "useEffectEvent", callback => callback);
+  t.mock.method(imports.react, "useState", initial => {
+    const value = attempt ?? initial;
+    attempt = null;
+    return React.useState(value);
+  });
+  function result(change, section = "reading") {
+    attempt = { status: "submitted", title: "PBT", section, items: [], [section + "AbilityChange"]: change };
+    return renderToStaticMarkup(React.createElement(PbtAttempt, { review: true, id: "test" }));
+  }
+  assert.doesNotMatch(result(), /reading-level-change/);
+  assert.match(result({ before: 60, after: 67, addedCount: 31 }), /Lv\. 60 → Lv\. 67 \(\+7\).*새로 기록한 문항 31 · 최근 최대 20문항 기준/);
+  assert.match(result({ before: 60, after: 57, addedCount: 5 }, "listening"), /듣기 레벨.*Lv\. 60 → Lv\. 57 \(-3\)/);
+  assert.match(result({ before: 60, after: 60, addedCount: 2 }), /Lv\. 60 → Lv\. 60<\/strong>/);
 });
 
 test("exam catalogs reuse access flags for pending history even after a development effect replay", async () => {

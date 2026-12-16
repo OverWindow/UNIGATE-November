@@ -216,5 +216,9 @@
 .planPriceBlurred { filter: blur(7px); user-select: none; }
 .planSavings { display: flex; align-items: center; gap: 6px; }
 
-.heroAction { margin-top: 24px; background: #fff; color: #244e9e; border-color: #d9e1ee; }
+.heroActions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.heroActions > small { flex-basis: 100%; color: #4b5563; line-height: 1.6; }
+.heroAction { background: #fff; color: #244e9e; border-color: #d9e1ee; }
+@media (min-width: 1024px) { .heroActions { justify-content: flex-start; } }
+@media (max-width: 420px) { .heroActions > :is(button, a) { width: 100%; } }
 .heroAction:hover { background: #f8faff; border-color: #91aad9; }

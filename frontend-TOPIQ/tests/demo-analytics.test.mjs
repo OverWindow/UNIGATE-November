@@ -64,6 +64,7 @@ test("language selections track only a change, keep the current page and protect
   window.location = { origin: "https://topiq.test", pathname: "/zh/plans", search: "?page=2", hash: "#details",
     assign: url => visits.push(url) };
   const Header = component("components/SiteHeader", {
+    "@/app/settings/ability/title": require("../src/app/settings/ability/title.ts"),
     react: { ...React, useEffect() {}, useRef: () => ({}), useState: value => [value, () => {}] },
     "next/image": { default: () => null }, "next/link": { default: () => null },
     "next/navigation": { usePathname: () => window.location.pathname },

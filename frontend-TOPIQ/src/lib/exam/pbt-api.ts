@@ -46,6 +46,35 @@ export interface Attempt {
   submittedAt: string | null; timedOut: boolean; score: number | null; maxScore: number;
   serverNow: string; items: Question[];
   guestAttempt: boolean; resultAccess: boolean; feedback?: FeedbackState;
+  readingAbilityChange?: AbilityChange | null;
+  listeningAbilityChange?: AbilityChange | null;
+}
+
+type AbilityChange = { before: number | null; after: number; addedCount: number };
+
+export interface AbilitySummary {
+  status: "not_started" | "in_progress" | "completed";
+  level: number | null;
+  initialLevel: number | null;
+  band: "basic" | "standard" | "challenge" | null;
+  answeredCount: number;
+  expectedScore: number | null;
+  recommendedExamId: string | null;
+  updatedAt: string | null;
+}
+
+export interface Abilities {
+  reading: AbilitySummary;
+  listening: AbilitySummary;
+  topik: { scoreSum: number; minGrade: number; maxGrade: number } | null;
+  guestResult?: { reading: Pick<AbilitySummary, "level" | "band">; listening: AbilitySummary | null; topik: Abilities["topik"] };
+}
+
+export interface Placement {
+  status: "in_progress" | "completed" | "login_required";
+  answeredCount: number;
+  section?: Section;
+  question?: Question & { version: string };
 }
 
 export interface FeedbackState {
@@ -73,7 +102,7 @@ async function json(response: Response) {
   catch { throw new PbtError("server_error", response.status); }
 }
 
-export async function pbtRequest<T>(path: string, method = "GET", body?: object, examFormat: ExamFormat = "pbt", sessionToken?: string): Promise<T> {
+async function examRequest<T>(path: string, method: string, body?: object, sessionToken?: string): Promise<T> {
   const payload = JSON.stringify(body);
   function send(token?: string) {
     const headers: Record<string, string> = {};
@@ -82,7 +111,7 @@ export async function pbtRequest<T>(path: string, method = "GET", body?: object,
       headers["X-CSRFToken"] = token;
       headers["Content-Type"] = "application/json";
     }
-    return fetchResponse(`/api/${examFormat}/${path}`, { method, headers, body: payload });
+    return fetchResponse(path, { method, headers, body: payload });
   }
   const response = method === "GET" ? await send() : await withCsrfToken(PbtError, send);
   if (response.status === 404) throw new PbtError("not_found", 404);
@@ -90,6 +119,26 @@ export async function pbtRequest<T>(path: string, method = "GET", body?: object,
   if (!response.ok) throw new PbtError(typeof data?.error === "string" ? data.error : "server_error", response.status,
     Array.isArray(data?.fields) ? data.fields : [], data?.feedback, Number(data?.retryAfter) || 0);
   return data as T;
+}
+
+export function pbtRequest<T>(path: string, method = "GET", body?: object, examFormat: ExamFormat = "pbt", sessionToken?: string) {
+  return examRequest<T>(`/api/${examFormat}/${path}`, method, body, sessionToken);
+}
+
+export function getAbilities() {
+  return examRequest<Abilities>("/api/me/abilities/", "GET");
+}
+
+export function claimReadingTest() {
+  return examRequest<Abilities>("/api/level-test/start/", "POST", { mode: "combined", claim: true });
+}
+
+export function startLevelTest() {
+  return examRequest<Placement>("/api/level-test/start/", "POST", { mode: "combined" });
+}
+
+export function submitLevelAnswer(version: string, selectedOption: number) {
+  return examRequest<Placement>("/api/level-test/answers/", "POST", { mode: "combined", version, selectedOption });
 }
 
 // Each catalog or history view owns its pending reads. Never share answers or timed sessions.

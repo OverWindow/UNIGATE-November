@@ -315,8 +315,12 @@ class PbtTests(BankFixtures, TransactionTestCase):
         Attempt.objects.bulk_create([Attempt(exam=self.listen_exam, user=self.user, title=self.listen_exam.title,
             section="listening", mode="practice", status="submitted", started_at=timezone.now(),
             submitted_at=timezone.now(), score=100) for _ in range(100)])
-        history = self.client.get("/api/pbt/attempts/").json()["attempts"]
+        history = [
+            attempt for page in range(1, 11)
+            for attempt in self.client.get("/api/pbt/attempts/", {"page": page}).json()["attempts"]
+        ]
         self.assertEqual(len(history), 100)
+        self.assertEqual(len({a["id"] for a in history}), 100)
         self.assertNotIn(old["id"], [a["id"] for a in history])
         self.assertNotIn(active["id"], [a["id"] for a in history])
         progress = next(e for e in self.client.get("/api/pbt/exams/").json()["exams"] if e["id"] == str(self.exam.pk))["myProgress"]["practice"]

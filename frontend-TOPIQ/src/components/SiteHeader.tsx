@@ -5,8 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import useRouter from "@/lib/use-navigation-router";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, CreditCard, Globe, Layers, LogOut, Menu, Settings, UserRound, X } from "lucide-react";
+import { ChartNoAxesColumn, Check, ChevronDown, CreditCard, Globe, Layers, LogOut, Menu, Settings, UserRound, X } from "lucide-react";
 import { useApp } from "@/app/providers";
+import { abilityTitle } from "@/app/settings/ability/title";
 import { trackEvent } from "@/lib/analytics";
 import { authContent } from "@/lib/auth/auth-content";
 import { demoContent, demoExpiry } from "@/lib/demo-content";
@@ -161,7 +162,16 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
                     </Link>}
                   </div>
                   <div className="account-menu-section">
-                    <Link href={localizedPath("/settings", language)} aria-current={routePath.startsWith("/settings") ? "page" : undefined} onClick={() => setAccountOpen(false)}>
+                    {!user.isDemo && <Link href={localizedPath("/settings/ability", language)}
+                      aria-current={routePath === "/settings/ability" ? "page" : undefined} onClick={() => {
+                        setAccountOpen(false);
+                        trackEvent("select_content", { content_type: "account_menu", content_id: "my_skills",
+                          page_location: window.location.origin + localizedPath("/settings/ability", language), page_referrer: "" });
+                      }}>
+                      <ChartNoAxesColumn size={19} strokeWidth={1.7} aria-hidden="true" />
+                      <span>{abilityTitle[language]}</span>
+                    </Link>}
+                    <Link href={localizedPath("/settings", language)} aria-current={routePath.startsWith("/settings") && routePath !== "/settings/ability" ? "page" : undefined} onClick={() => setAccountOpen(false)}>
                       <Settings size={19} strokeWidth={1.7} aria-hidden="true" />
                       <span>{t.footer.settings}</span>
                     </Link>

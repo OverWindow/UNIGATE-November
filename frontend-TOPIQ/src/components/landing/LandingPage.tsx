@@ -13,11 +13,12 @@ import HomeCards from "./HomeCards";
 import InteractiveDots from "./InteractiveDots";
 import LandingCharacter from "./LandingCharacter";
 import ProductFilm from "./ProductFilm";
+import ReadingLevel from "../pbt/ReadingLevel";
 import instituteLogo from "../../../public/brand/niied-logo.png";
 import styles from "./LandingPage.module.css";
 
 export default function LandingPage() {
-  const { language, user } = useApp();
+  const { language, user, status } = useApp();
   const t = homeContent[language];
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -47,7 +48,11 @@ export default function LandingPage() {
             <div className={styles.heroCopy}>
               <h1 id="hero-title">{t.hero.title}</h1>
               <p className={styles.description}>{t.hero.description}</p>
-              <Link className={`button ${styles.heroAction}`} href={localizedPath("/pbt", language)}>{t.hero.action}</Link>
+              <div className={styles.heroActions}>
+                <Link className={`button ${styles.heroAction}`} href={localizedPath("/pbt", language)}>{t.hero.action}</Link>
+                {(status === "anonymous" || status === "authenticated") && !user?.isDemo &&
+                  <ReadingLevel key={user?.id ?? "guest"} home />}
+              </div>
             </div>
             <LandingCharacter label={t.hero.character} />
           </div>

@@ -87,6 +87,46 @@ class AttemptItem(models.Model):
         ]
 
 
+class Ability(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE)
+    section = models.CharField(max_length=10, choices=[("reading", "읽기"), ("listening", "듣기")])
+    theta = models.FloatField(null=True)
+    posterior_sd = models.FloatField(null=True)
+    initial_theta = models.FloatField(null=True)
+    answered_count = models.PositiveIntegerField(default=0)
+    placement_state = models.JSONField(default=dict)
+    placement_completed_at = models.DateTimeField(null=True)
+    scale_version = models.CharField(max_length=40)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "user_abilities"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "section"], name="ability_per_user_section"),
+            models.CheckConstraint(condition=models.Q(section__in=["reading", "listening"]), name="ability_section_valid"),
+        ]
+
+
+class AbilityResponse(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE)
+    section = models.CharField(max_length=10, choices=[("reading", "읽기"), ("listening", "듣기")])
+    item_id = models.UUIDField()
+    item_version = models.CharField(max_length=64)
+    position = models.PositiveSmallIntegerField()
+    difficulty = models.FloatField()
+    is_correct = models.BooleanField()
+    source = models.CharField(max_length=10, choices=[("placement", "진단"), ("exam", "모의고사")])
+    attempt = models.ForeignKey(Attempt, models.SET_NULL, null=True)
+    answered_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "user_ability_responses"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "section", "item_id"], name="ability_first_response"),
+            models.CheckConstraint(condition=models.Q(section__in=["reading", "listening"]), name="ability_response_section_valid"),
+        ]
+
+
 class ExamAttemptFeedback(models.Model):
     attempt = models.OneToOneField(Attempt, models.CASCADE, primary_key=True, related_name="feedback")
     email = models.EmailField(max_length=254)

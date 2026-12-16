@@ -13,6 +13,7 @@ import SiteFooter from "../SiteFooter";
 import { writingContent } from "@/lib/writing/writing-content";
 import { localizedPath } from "@/lib/locale-path";
 import ExamHistory from "@/app/settings/exam-history/ExamHistory";
+import ReadingLevel from "./ReadingLevel";
 
 export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFormat }) {
   const { language, user, refreshSession } = useApp();
@@ -35,12 +36,18 @@ export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFo
   const retry = () => setRevision(n => n + 1);
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
+    // Signed links issued before the combined test returned to this catalog.
+    if (examFormat === "pbt" && query.get("placement") === "1") {
+      router.replace(localizedPath("/settings/ability", language) + "?placement=1");
+      return;
+    }
     if (query.get("section") === "listening") setSection("listening");
+    else if (query.get("section") === "reading") setSection("reading");
     if (query.get("mode") === "timed") setMode("timed");
-    returnTarget.current = window.location.hash.slice(1);
-  }, []);
+    returnTarget.current = query.get("diagnose") === "1" ? "reading-level" : window.location.hash.slice(1);
+  }, [examFormat, language, router]);
   useEffect(() => {
-    if (loading || !returnTarget.current.startsWith("exam-")) return;
+    if (loading || (returnTarget.current !== "reading-level" && !returnTarget.current.startsWith("exam-"))) return;
     const card = document.getElementById(returnTarget.current);
     if (card) { card.focus(); returnTarget.current = ""; }
   }, [loading, section, exams]);
@@ -87,6 +94,9 @@ export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFo
       <div className="pbt-section-tabs section-switch" aria-label="TOPIK II">
         {(["reading", "listening"] as const).map(value => <button type="button" key={value} aria-pressed={section === value} onClick={() => setSection(value)}>{t[value]}</button>)}
       </div>
+      {/* Loading the catalog can finalize expired attempts and update both levels. */}
+      {examFormat === "pbt" && !user?.isDemo && (!user || !loading) &&
+        <ReadingLevel key={user?.id ?? "guest"} section={section} exams={sectionExams} />}
       <div className="pbt-modes">
         {(["practice", "timed"] as const).map(value => <button className="pbt-mode" type="button" key={value} aria-pressed={mode === value} onClick={() => setMode(value)}>
           <span className="pbt-radio" /><span><strong>{t[value]}</strong><small>{value === "practice" ? t.practiceHint : timedHint}</small></span>

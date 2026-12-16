@@ -1,0 +1,156 @@
+.dashboard {
+  display: grid;
+  gap: 20px;
+  font-variant-numeric: tabular-nums;
+  word-break: var(--ui-word-break, keep-all);
+  overflow-wrap: anywhere;
+}
+
+.heading, .start h2 {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -.035em;
+  line-height: 1.4;
+}
+
+.sectionTitle, .start, .cardHeading, .cardFooter, .control > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sectionTitle { flex-wrap: wrap; margin-top: 12px; margin-bottom: -6px; }
+.dashboard svg { flex-shrink: 0; }
+.note, .start p, .guest p, .pending { color: var(--color-muted); font-size: 14px; line-height: 1.7; }
+.notice { border-radius: 12px; padding: 16px 20px; color: #79431e; background: #fff6e9; font-size: 14px; }
+
+.start, .estimate, .guest, .card {
+  padding: 28px;
+  border-radius: 18px;
+  border: 1px solid #dfe6f1;
+}
+
+.start, .estimate {
+  background: linear-gradient(115deg, #f0f5ff, #f9fbff);
+  border-color: #d6e3fa;
+}
+
+.start { flex-wrap: wrap; gap: 22px; }
+.start > div { flex: 1 1 410px; }
+.start p { margin-top: 8px; }
+.guest { padding-block: 20px; }
+.guest h2 { font-size: 17px; font-weight: 650; }
+.guest div { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 8px 0; font-size: 15px; }
+.guest b { color: var(--color-primary); margin-left: 3px; }
+
+.estimate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 35%);
+  align-items: center;
+  gap: 18px 40px;
+}
+
+.estimate h2, .card h3, .control button, .current > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.estimate h2 { color: #234fa6; font-size: 16px; font-weight: 650; }
+.estimate > .note { grid-column: 1 / -1; font-size: 13px; }
+.output { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 20px; margin-block: 8px 20px; }
+.output strong { font-size: clamp(26px, 3.4vw, 39px); line-height: 1.25; letter-spacing: -.04em; }
+.output span, .subtotal { color: #4d607e; font-size: 14px; }
+.output b, .subtotal b { color: var(--color-ink); font-weight: 650; }
+.output b { margin-left: 4px; font-size: 18px; }
+.subtotal b { margin-left: 6px; }
+.track, .meter { position: relative; height: 10px; background: #dce6f7; border-radius: 8px; }
+.track { margin-bottom: 36px; }
+.track div, .meter div { position: absolute; height: 100%; border-radius: inherit; background: var(--color-primary); }
+.track div:first-child { background: #85a9f2; }
+.track span {
+  position: absolute;
+  top: 15px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  color: #536582;
+  font-size: 12px;
+}
+.track span:first-of-type { transform: none; }
+.track span:last-of-type { transform: translateX(-100%); }
+.track span:not(:first-of-type, :last-of-type)::before {
+  content: "";
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  width: 1px;
+  height: 10px;
+  background: white;
+}
+
+.control { align-self: stretch; padding: 14px 18px; border-radius: 14px; border: 1px solid #dce5f5; background: #fff; }
+.control label { font-size: 15px; font-weight: 650; }
+.control button { min-height: 32px; color: var(--color-primary); font-size: 13px; font-weight: 600; }
+.control button:disabled { color: #778397; }
+.control .input { justify-content: flex-start; margin-block: 6px 10px; color: var(--color-muted); }
+.input input {
+  min-width: 0;
+  width: 112px;
+  height: 46px;
+  padding: 8px 12px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-ink);
+  border-radius: 9px;
+  border: 1px solid #aebed7;
+  text-align: center;
+}
+.input input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.input input[aria-invalid="true"] { border-color: #b5381c; }
+.control p { color: var(--color-muted); font-size: 13px; line-height: 1.55; }
+.control p b, .control p strong { display: block; color: #234fa6; font-weight: 600; }
+.control p strong { color: #a93119; }
+
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.card { --accent: #2d5ec5; --tint: #edf3ff; display: flex; flex-direction: column; }
+.card[data-section="listening"] { --accent: #00756a; --tint: #e6f6f3; }
+.cardHeading { flex-wrap: wrap; }
+.card h3 { font-size: 19px; font-weight: 650; }
+.card h3 svg { color: var(--accent); }
+.cardHeading > span { padding: 5px 10px; border-radius: 8px; background: var(--tint); color: var(--accent); font-size: 13px; font-weight: 600; }
+.pending { margin: auto 0; padding-block: 32px; }
+.current { margin: 20px 0 14px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+.current strong { font-size: 38px; line-height: 1.15; letter-spacing: -.045em; }
+.current strong small { font-size: 21px; letter-spacing: -.02em; }
+.current > span { gap: 5px; font-size: 15px; font-weight: 600; color: var(--color-muted); }
+.current span small { font-size: 13px; font-weight: 400; color: var(--color-muted); }
+.current .up { color: #00756a; }
+.current .down { color: #ae4523; }
+.meter { height: 8px; background: #edf1f7; }
+.meter div { background: var(--accent); }
+.stats { margin: 22px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.stats > div { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+.stats dt, .stats small, .cardFooter time { color: var(--color-muted); font-size: 13px; font-weight: 400; }
+.stats dd { font-size: 20px; font-weight: 650; }
+.cardFooter:not(:empty) { flex-wrap: wrap; border-top: 1px solid #e7ecf3; padding-top: 12px; margin-top: auto; row-gap: 4px; }
+.cardFooter a { gap: 6px; color: var(--accent); }
+
+@media (max-width: 860px) {
+  .estimate { column-gap: 26px; }
+  .start, .estimate, .guest, .card { padding: 22px; }
+  .cards { gap: 14px; }
+}
+
+@media (max-width: 720px) {
+  .estimate, .cards { grid-template-columns: minmax(0, 1fr); }
+  .dashboard { gap: 16px; }
+  .heading, .start h2 { font-size: 20px; }
+  .sectionTitle { margin-top: 8px; gap: 4px 12px; }
+  .start, .estimate, .guest, .card { padding: 20px; }
+  .start > a { width: 100%; }
+  .control { padding: 12px 16px; }
+  .output { margin-bottom: 16px; }
+  .stats { gap: 8px; }
+  .track span { font-size: 11px; }
+}

@@ -101,7 +101,7 @@ def exams(request, exam_format="pbt"):
     free_ids = set(first_by_section.values())
     member = request.user.is_authenticated
     plus = member and has_active_plan(request.user.pk)
-    progress = exam_progress(request.user, exam_format, rows) if member else {}
+    progress = exam_progress(request, exam_format, rows) if member else {}
     return response({"exams": [{"id": str(e.pk), "title": e.title, "section": e.section,
         "examFormat": e.exam_format, "round": e.display_order, "questionCount": config["question_count"],
         "durationSeconds": config["duration"][e.section], "maxScore": 100,
@@ -110,14 +110,14 @@ def exams(request, exam_format="pbt"):
         for e in rows]})
 
 
-def exam_progress(user, exam_format, rows):
+def exam_progress(request, exam_format, rows):
     progress = {e.pk: {mode: {"latestResult": None, "inProgressId": None}
                       for mode in ("practice", "timed")} for e in rows}
     with transaction.atomic():
-        owned = Attempt.objects.filter(user=user, exam_format=exam_format, exam_id__in=progress)
+        owned = Attempt.objects.filter(user=request.user, exam_format=exam_format, exam_id__in=progress)
         # Finalize expired tests before selecting results, including older history.
         for attempt in owned.filter(status="in_progress", expires_at__lte=timezone.now()).select_for_update().order_by("-started_at"):
-            finalize(attempt)
+            finalize(attempt, request=request)
         latest = owned.filter(status="submitted").order_by("exam_id", "mode", "-submitted_at", "-started_at", "-id").distinct("exam_id", "mode")
         for attempt in latest:
             progress[attempt.exam_id][attempt.mode]["latestResult"] = {
@@ -146,9 +146,10 @@ def attempts(request, exam_format="pbt"):
                 attempts_query = attempts_query.filter(exam_format=exam_format)
             total = attempts_query.count()
             page_size = 10
-            rows = list(attempts_query.select_for_update().order_by("-started_at", "-id")[(page - 1) * page_size:page * page_size])
+            # Allow first-placement imports to reference already submitted attempts.
+            rows = list(attempts_query.select_for_update(no_key=True).order_by("-started_at", "-id")[(page - 1) * page_size:page * page_size])
             for attempt in rows:
-                finalize(attempt)
+                finalize(attempt, request=request)
             return response({"attempts": [attempt_data(a, request=request) for a in rows],
                              "page": page, "pageCount": max(1, (total + page_size - 1) // page_size)})
     try:
@@ -177,7 +178,7 @@ def attempts(request, exam_format="pbt"):
         else:
             existing = active.select_for_update().first()
             if existing:
-                finalize(existing)
+                finalize(existing, request=request)
                 if existing.status == "in_progress":
                     return response(attempt_data(existing, request=request))
         wait = record_attempt(f"{exam_format}_start", str(request.user.pk), limit=30, window=3600)
@@ -190,7 +191,7 @@ def attempts(request, exam_format="pbt"):
         except BankNotReady:
             return response({"error": "exam_not_ready"}, 409)
         if restart is not None:
-            finalize(restart, force=True)
+            finalize(restart, force=True, request=request)
         now = timezone.now()
         duration = EXAM_FORMATS[exam_format]["duration"][exam.section]
         attempt = Attempt.objects.create(exam=exam, exam_format=exam_format, title=exam.title, section=exam.section, mode=data["mode"],
@@ -200,7 +201,7 @@ def attempts(request, exam_format="pbt"):
 
 def owned_attempt(request, attempt_id, exam_format):
     attempt = get_object_or_404(Attempt.objects.select_for_update().filter(owner_filter(request), exam_format=exam_format), pk=attempt_id)
-    finalize(attempt)
+    finalize(attempt, request=request)
     if attempt.status == "in_progress":
         require_exam_access(request.user.pk, attempt.exam)
     return attempt
@@ -231,7 +232,7 @@ def enter(request, attempt_id, exam_format="pbt"):
             session_hash = token_hash(token)
             if attempt.timed_session_token_hash and not constant_time_compare(attempt.timed_session_token_hash, session_hash):
                 # A new page cannot resume a timed attempt, even if its exit request was lost.
-                finalize(attempt, force=True)
+                finalize(attempt, force=True, request=request)
             elif not attempt.timed_session_token_hash:
                 attempt.timed_session_token_hash = session_hash
                 attempt.save(update_fields=["timed_session_token_hash"])
@@ -315,7 +316,7 @@ def answer(request, attempt_id, position, exam_format="pbt"):
 def submit(request, attempt_id, exam_format="pbt"):
     with transaction.atomic():
         attempt = owned_attempt(request, attempt_id, exam_format)
-        finalize(attempt, force=True)
+        finalize(attempt, force=True, request=request)
         return response(attempt_data(attempt, request=request))
 
 
@@ -327,7 +328,7 @@ def result(request, attempt_id, exam_format="pbt"):
         allowed = has_result_access(request, attempt)
         if not allowed:
             get_object_or_404(Attempt.objects.filter(owner_filter(request)), pk=attempt_id)
-        finalize(attempt)
+        finalize(attempt, request=request)
         if attempt.status != "submitted":
             return response({"error": "result_not_ready"}, 409)
         if not allowed:
@@ -355,7 +356,7 @@ def result_email(request, attempt_id, exam_format="pbt"):
         return response({"error": "validation_error", "fields": list(exc.message_dict)}, 400)
     with transaction.atomic():
         attempt = get_object_or_404(Attempt.objects.select_for_update().filter(owner_filter(request)), pk=attempt_id, exam_format=exam_format)
-        finalize(attempt)
+        finalize(attempt, request=request)
         if attempt.user_id is not None or attempt.status != "submitted":
             return response({"error": "feedback_not_available"}, 409)
         wait = record_attempt("result-subject", request_subject(request), limit=100, window=3600)

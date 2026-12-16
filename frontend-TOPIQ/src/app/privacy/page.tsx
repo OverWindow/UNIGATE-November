@@ -21,6 +21,8 @@ const copy = {
       { title: "학습 설문과 모의시험", paragraphs: [
         "가입 설문에서는 동의를 받아 국적, 출생연도, TOPIK 응시 목적, 한국어 학습 기간, 응시 경험, 현재·목표 급수를 계정에 연결합니다. 학습자의 배경과 설문 응답을 분석하며 동의한 시점과 문구의 버전도 기록합니다.",
         "PBT·IBT 모의시험에서는 응시한 시험, 답안, 응시 시각과 점수를 기록해 결과와 이력을 보여줍니다. 이전에 비회원으로 응시한 기록은 당시 브라우저 세션에 연결됩니다. 결과 설문을 제출하면 동의를 받아 이메일, 별점과 학습 설문 응답을 처리합니다. 결과 메일 발송 시 Brevo에 수신 주소와 시험명, 결과 링크가 전달됩니다.",
+        "TOPIQ는 읽기·듣기 레벨 테스트와 PBT 읽기·듣기 1회의 답안(이전 응시 포함)을 바탕으로 영역별 실력과 TOPIK 급수 범위를 추정하고 연습 난이도를 추천합니다. 회원의 진단 답안과 레벨은 계정에 연결해 회원 탈퇴 시까지 보관합니다.",
+        "비회원의 진단 답안은 현재 브라우저의 세션에 연결되며 진단 시작 후 24시간 동안 유효합니다. 그 안에 같은 브라우저에서 로그인하거나 가입해 결과를 확인하면 회원 계정의 진단 기록과 연결할 수 있습니다. 기존 진단 기록이 있는 회원에게는 이번 결과를 별도로 보여줍니다.",
       ] },
       { title: "AI 쓰기 평가", paragraphs: [
         "평가를 요청하면 제출한 답안과 평가 결과를 계정의 쓰기 이력에 저장합니다. AI 평가에 필요한 문제와 답안, 평가 지침, 피드백 언어 및 요청 식별자를 외부 AI 서비스를 통해 전달합니다. 답안에 이름이나 연락처를 적으면 해당 내용도 함께 전송됩니다.",
@@ -55,6 +57,8 @@ const copy = {
       { title: "Learner surveys and mock exams", paragraphs: [
         "With your consent, the sign-up survey links your nationality, year of birth, reasons for taking TOPIK, length of Korean study, exam experience, and current and target levels to your account. TOPIQ uses these responses to understand learners and records when you agreed and which consent text you saw.",
         "For PBT and IBT mock exams, TOPIQ records the exam, answers, attempt times and scores to display your results and history. Past guest attempts are linked to the browser session used for the exam. If you submit the results survey, TOPIQ processes your email, rating and learner responses with your consent. To email results, Brevo receives your address, the exam title and the results link.",
+        "TOPIQ uses answers from the level test and PBT Set 1 for reading and listening, including past attempts, to estimate each skill and a possible TOPIK grade range and recommend practice difficulty. We keep your assessment answers and levels linked to your account until you close it.",
+        "Guest answers are linked to your browser session and are valid for 24 hours from the start of the check. Signing in or creating an account in that browser to see your results can link the answers to your account. If you already have a check on your account, we show the guest result separately.",
       ] },
       { title: "AI writing feedback", paragraphs: [
         "When you request feedback, TOPIQ saves the submitted answer and evaluation in your writing history. For AI evaluation, TOPIQ sends the question, answer, grading instructions, feedback language and request identifier through an external AI service. A name or contact detail you include in an answer is sent with it.",
@@ -89,6 +93,8 @@ const copy = {
       { title: "Survei pelajar dan simulasi ujian", paragraphs: [
         "Dengan persetujuanmu, survei pendaftaran mengaitkan kewarganegaraan, tahun lahir, tujuan mengikuti TOPIK, lama belajar bahasa Korea, pengalaman ujian, serta level saat ini dan target dengan akunmu. TOPIQ menganalisis jawaban untuk memahami latar belakang pelajar serta mencatat waktu dan versi persetujuan.",
         "Dalam simulasi PBT dan IBT, TOPIQ mencatat ujian, jawaban, waktu pengerjaan, dan nilai untuk menampilkan hasil dan riwayat. Riwayat ujian tamu sebelumnya terhubung ke sesi browser yang digunakan saat ujian. Jika kamu mengirim survei hasil, TOPIQ memproses email, penilaian, dan jawaban survei dengan persetujuanmu. Untuk mengirim hasil melalui email, Brevo menerima alamat penerima, judul ujian, dan tautan hasil.",
+        "TOPIQ menggunakan jawaban tes level dan Set 1 PBT untuk membaca dan menyimak, termasuk sesi sebelumnya, untuk memperkirakan tiap keterampilan dan rentang tingkat TOPIK serta menyarankan tingkat kesulitan latihan. Jawaban tes dan level tersimpan di akunmu hingga akun ditutup.",
+        "Jawaban tamu terhubung ke sesi browser dan berlaku selama 24 jam sejak tes dimulai. Jika kamu masuk atau mendaftar di browser yang sama untuk melihat hasil, jawaban dapat dihubungkan ke akunmu. Jika akunmu sudah memiliki riwayat tes, hasil tes tamu ditampilkan secara terpisah.",
       ] },
       { title: "Evaluasi tulisan dengan AI", paragraphs: [
         "Saat kamu meminta evaluasi, TOPIQ menyimpan jawaban dan hasil evaluasi di riwayat tulisanmu. Untuk evaluasi AI, TOPIQ mengirim soal, jawaban, panduan penilaian, bahasa umpan balik, dan pengenal permintaan melalui layanan AI eksternal. Nama atau informasi kontak yang kamu tulis di dalam jawaban akan ikut terkirim.",
@@ -123,6 +129,8 @@ const copy = {
       { title: "学习问卷与模拟考试", paragraphs: [
         "在注册问卷中，经您同意，我们会将国籍、出生年份、参加 TOPIK 的目的、韩语学习时长、考试经历、当前等级和目标等级与账号关联。我们会分析学习者背景和问卷回答，并记录您同意的时间及同意声明的版本。",
         "参加 PBT 和 IBT 模拟考试时，我们会记录您参加的考试、答案、考试时间和分数，以显示成绩及历史记录。此前以访客身份参加的考试记录与当时的浏览器会话关联。您提交考后问卷时，经您同意，我们会处理您的邮箱地址、星级评分和学习问卷回答。发送成绩邮件时，我们会向 Brevo 提供收件人地址、考试名称和成绩链接。",
+        "TOPIQ 使用阅读和听力水平测试及 PBT 阅读、听力第 1 套题的答案（包括以往作答记录），估算各项能力水平和 TOPIK 等级范围并推荐练习难度。会员的测试答案和水平会与账号关联，保存至您注销账号为止。",
+        "访客测试答案与当前浏览器会话关联，自测试开始起 24 小时内有效。在此期间使用同一浏览器登录或注册并查看结果时，答案可与会员账号关联。如果账号中已有测试记录，本次访客测试结果会单独显示。",
       ] },
       { title: "AI 写作评估", paragraphs: [
         "当您请求评估时，我们会将提交的答案和评估结果保存在账号的写作记录中。我们会向外部 AI 服务传送评估所需的试题、答案、评估指南、反馈语言及请求标识符。如果您在答案中填写姓名或联系方式，这些信息也会一并传送。",
@@ -157,6 +165,8 @@ const copy = {
       { title: "Khảo sát học tập và thi thử", paragraphs: [
         "Khi bạn đồng ý trong khảo sát đăng ký, chúng tôi liên kết quốc tịch, năm sinh, mục đích thi TOPIK, thời gian học tiếng Hàn, kinh nghiệm dự thi, cấp độ hiện tại và cấp độ mục tiêu với tài khoản của bạn. Chúng tôi phân tích thông tin nền của người học và câu trả lời khảo sát, đồng thời ghi lại thời điểm bạn đồng ý và phiên bản nội dung đã được bạn chấp thuận.",
         "Đối với bài thi thử PBT và IBT, chúng tôi ghi lại bài thi bạn đã làm, câu trả lời, thời điểm dự thi và điểm số để hiển thị kết quả và lịch sử thi. Lịch sử thi trước đây khi bạn chưa có tài khoản được liên kết với phiên trình duyệt lúc đó. Khi bạn gửi khảo sát sau khi thi và đồng ý cho phép xử lý, chúng tôi xử lý địa chỉ email, số sao đánh giá và câu trả lời khảo sát học tập. Khi gửi email kết quả, chúng tôi cung cấp cho Brevo địa chỉ người nhận, tên bài thi và liên kết xem kết quả.",
+        "TOPIQ sử dụng câu trả lời trong bài kiểm tra trình độ và đề PBT số 1 của phần đọc và nghe, kể cả các lần làm bài trước, để ước tính từng kỹ năng, khoảng cấp độ TOPIK và gợi ý độ khó khi luyện tập. Câu trả lời trong bài kiểm tra và trình độ được lưu cùng tài khoản cho đến khi bạn đóng tài khoản.",
+        "Câu trả lời khi chưa đăng nhập được liên kết với phiên trình duyệt và có hiệu lực trong 24 giờ kể từ khi bắt đầu kiểm tra. Nếu bạn đăng nhập hoặc đăng ký trên cùng trình duyệt để xem kết quả, câu trả lời có thể được liên kết với tài khoản. Nếu tài khoản đã có lịch sử kiểm tra, chúng tôi hiển thị riêng kết quả lần này.",
       ] },
       { title: "Chấm bài viết bằng AI", paragraphs: [
         "Khi bạn yêu cầu chấm bài, chúng tôi lưu bài đã nộp và kết quả chấm trong lịch sử luyện viết của tài khoản. Chúng tôi gửi cho dịch vụ AI bên ngoài đề bài, bài làm, hướng dẫn chấm, ngôn ngữ phản hồi và mã định danh yêu cầu cần thiết cho việc chấm bài. Nếu bạn ghi tên hoặc thông tin liên hệ trong bài làm, các thông tin này cũng sẽ được gửi đi.",

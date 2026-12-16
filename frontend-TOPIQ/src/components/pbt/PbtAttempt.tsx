@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Grid3x3, X } from "lucide-react";
 import useRouter from "@/lib/use-navigation-router";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import { useApp } from "@/app/providers";
+import { readingLevelCopy } from "@/lib/exam/reading-level";
 import { answerText, isAnswered, clockText, pbtRequest, PbtError, remainingSeconds, questionGroup, saveQuestionAnswer, submitOnPageExit, type Answer, type Attempt } from "@/lib/exam/pbt-api";
 import { guardTimedExit } from "@/lib/exam/timed-exit";
 import { observeExamStats, trackEvent } from "@/lib/analytics";
@@ -325,6 +326,9 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
   </div>;
 
   const shownDialog = dialog ?? visibleDialog.current;
+  const level = readingLevelCopy[language];
+  const change = isListening ? attempt?.listeningAbilityChange : attempt?.readingAbilityChange;
+  const delta = change && change.before !== null ? change.after - change.before : 0;
   const exitTimed = attempt?.mode === "timed";
   const dialogTitles = { questions: t.allQuestions, passage: t.group, exit: exitTimed ? t.exitTitle : t.practiceExitTitle, submit: t.confirm };
 
@@ -337,7 +341,16 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
       </div>}
       {attempt && <>
         {review ? <section className="pbt-result-summary">
-          <div><h1>{language === "ko" ? attempt.title.replace(/ (\d+)$/, ` ${t[attempt.section]} 모의고사 $1회`) : attempt.title}</h1>{attempt.timedOut && <p>{t.timedOut}</p>}</div>
+          <div>
+            <h1>{language === "ko" ? attempt.title.replace(/ (\d+)$/, ` ${t[attempt.section]} 모의고사 $1회`) : attempt.title}</h1>
+            {attempt.timedOut && <p>{t.timedOut}</p>}
+            {change && <p className="reading-level-change">
+              {level.change[attempt.section]} <strong>{change.before !== null && <>Lv. {change.before} → </>}Lv. {change.after}
+                {delta !== 0 && ` (${delta > 0 ? "+" : ""}${delta})`}
+              </strong>
+              <span>{level.added} {change.addedCount} · {level.window}</span>
+            </p>}
+          </div>
           <div className="pbt-score"><span>{t.score}</span><strong>{attempt.score}<small> / {attempt.maxScore}</small></strong><span>{t.correct} {attempt.items.length - wrong.length} / {attempt.items.length}</span></div>
         </section> : <>
           <div className="pbt-exam-toolbar"><div className="pbt-exam-width pbt-exam-toolbar-inner">

@@ -6,6 +6,7 @@ import { landingContent } from "@/lib/landing-content";
 import { plansContent } from "@/lib/plans-content";
 import { requestLanguage } from "@/lib/seo";
 import SettingsLinks from "./SettingsLinks";
+import { abilityTitle } from "@/app/settings/ability/title";
 
 export async function generateMetadata() {
   const language = await requestLanguage();
@@ -15,6 +16,7 @@ export async function generateMetadata() {
 export default async function SettingsPage() {
   const language = await requestLanguage();
   const links = [
+    { path: "/settings/ability", label: abilityTitle[language] },
     { path: "/settings/password", label: passwordContent[language].change },
     { path: "/settings/exam-history", label: pbtContent[language].history, demo: true },
     { path: "/settings/subscription", label: plansContent[language].settingsTitle },

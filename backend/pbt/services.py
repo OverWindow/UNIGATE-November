@@ -3,6 +3,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from item_stats.services import exam_stats_for_items
+from . import ability
 from .bank import BankNotReady, load_set, mixed_group_positions, public_version
 from .formats import EXAM_FORMATS
 from .models import AttemptItem
@@ -61,7 +62,7 @@ def display_items(attempt):
     return items
 
 
-def finalize(attempt, force=False):
+def finalize(attempt, force=False, request=None):
     # Call with the attempt row locked; answer writes use the same lock.
     expired = attempt.expires_at is not None and timezone.now() >= attempt.expires_at
     if attempt.status != "in_progress" or not (force or expired):
@@ -84,6 +85,8 @@ def finalize(attempt, force=False):
         count = EXAM_FORMATS[attempt.exam_format]["question_count"]
         attempt.score = (correct * 100 + count // 2) // count
     attempt.save(update_fields=["status", "timed_out", "submitted_at", "finalized_at", "score", "answered_count"])
+    if attempt.user_id is not None and attempt.exam_format == "pbt" and attempt.section in ability.SCALES:
+        ability.apply_attempt(attempt, items, request)
 
 
 def attempt_data(attempt, include_items=False, results=False, request=None):
@@ -100,6 +103,10 @@ def attempt_data(attempt, include_items=False, results=False, request=None):
             "serverNow": timezone.now().isoformat()}
     if attempt.user_id is None and not results:
         data["feedback"] = feedback_state(attempt)
+    if results and attempt.user_id is not None and attempt.exam_format == "pbt" and attempt.section in ability.SCALES:
+        change = ability.attempt_change(attempt)
+        if change is not None:
+            data[f"{attempt.section}AbilityChange"] = change
     if include_items:
         data["items"] = []
         items = display_items(attempt)

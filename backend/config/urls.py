@@ -4,6 +4,7 @@ from django.urls import include, path
 from django.views.decorators.http import require_safe
 
 from accounts import payments
+from pbt import placement
 
 from surveys import views
 from config.health import health
@@ -22,6 +23,10 @@ urlpatterns = [
     path("api/health/", health, name="health"),
     path("api/csrf/", views.csrf_token, name="survey-csrf"),
     path("api/auth/", include("accounts.urls")),
+    path("api/level-test/start/", placement.start),
+    path("api/level-test/answers/", placement.answer),
+    path("api/me/reading-ability/", placement.my_reading_ability),
+    path("api/me/abilities/", placement.my_abilities),
     path("api/pbt/", include("pbt.urls")),
     path("api/vocabulary/", include("vocabulary.urls")),
     path("api/writing/sets/", writing.sets),
