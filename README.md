@@ -1081,15 +1081,85 @@ Docker 실행 환경이나 운영 도메인에서 확인하지 못한 항목은 
 
 ### 테스트 DB에 운영 백업 복원
 
-`backend/deploy/restore_test_db.py`로 위의 `backup-db.sh`가 만든 전체 백업을 **새 빈 PostgreSQL 테스트 DB**에 수동 복원합니다.
+`backend/deploy/restore_test_db.py`로 위의 `backup-db.sh`가 만든 전체 백업을 PostgreSQL 테스트 DB에 수동 복원합니다.
 회원, 인증 정보, 설문, 답안, 결제 이력을 포함한 모든 기록을 가명 처리 없이 복제합니다. 객체 소유권, 권한, 테이블스페이스 배치는 복제하지 않습니다.
-운영 DB에 직접 접속하거나 예약 작업을 등록하지 않습니다.
+기존 비밀번호도 유효하므로 **복원 전부터** 프론트엔드와 API·관리자 직접 접속을 제한합니다. 운영 결제·메일·AI·분석 키와 예약 작업은 끄고 프론트엔드의 운영 분석 태그도 확인합니다.
 
-1. 테스트 DB를 만들고 **Django를 처음 기동하기 전**에 복원합니다. `deploy/start.sh`가 먼저 실행되면 자동 마이그레이션으로 테이블이 생겨 복원이 중단됩니다.
-   원본과 호환되는 PostgreSQL 버전, 확장, 복원 후 용량을 확인합니다. 복원 PC에는 기존 백엔드 Python 환경과 백업 생성 버전 이상의 `pg_restore`, `psql`이 PATH에 필요합니다.
-2. S3에서 신뢰할 수 있는 전체 `.dump` 한 개를 저장소 밖의 접근 제한된 암호화 저장소로 다운로드합니다. 스크립트는 로컬 파일만 받습니다.
+- 이미 기동한 Railway 테스트 Backend에서는 아래 **기존 테스트 DB 교체** 절차를 사용합니다. 별도 서비스가 필요 없습니다.
+- 새 빈 DB에는 Django를 처음 기동하기 전에 S3 또는 PC의 덤프로 복원합니다. `deploy/start.sh`가 먼저 실행되면 자동 마이그레이션으로 테이블이 생겨 빈 DB 검사가 실패합니다.
+
+#### Railway에서 S3 복원 준비
+
+테스트 PostgreSQL과 같은 Railway 프로젝트·환경에서 실행합니다. 기존 `/backend` Dockerfile에 AWS CLI와 PostgreSQL 클라이언트가 포함됩니다.
+원본과 호환되는 PostgreSQL 버전·확장, 백업 생성 버전 이상의 `POSTGRES_CLIENT_MAJOR`(기본 16), 덤프 한 개를 저장할 컨테이너 임시 공간을 확인합니다.
+`--latest-s3`는 로컬 `.env.test`를 읽지 않습니다. 실행할 서비스의 Variables에 아래 값을 설정하고 `Postgres`를 실제 테스트 DB 서비스 이름으로 바꿉니다.
+
+```dotenv
+DJANGO_ENV=test
+DB_HOST=${{Postgres.PGHOST}}
+DB_PORT=${{Postgres.PGPORT}}
+DB_NAME=${{Postgres.PGDATABASE}}
+DB_USER=${{Postgres.PGUSER}}
+DB_PASSWORD=${{Postgres.PGPASSWORD}}
+DB_SSLMODE=require
+DB_BACKUP_S3_PREFIX=unigate/prod
+DB_BACKUP_SCHEDULE_ENABLED=0
+ITEM_STATS_SCHEDULE_ENABLED=0
+```
+
+`DB_HOST`는 테스트 DB의 `*.railway.internal` 주소를 사용하고 TLS를 켭니다. `DB_BACKUP_S3_BUCKET`은 버킷 이름, `AWS_DEFAULT_REGION`은 버킷 리전으로 지정합니다.
+실행할 서비스에만 복원용 읽기 전용 `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`를 등록하고 임시 자격이면 `AWS_SESSION_TOKEN`도 넣습니다.
+버킷의 [s3:ListBucket](https://docs.aws.amazon.com/cli/latest/reference/s3api/list-objects-v2.html)은 `s3:prefix`를 `unigate/prod/`로 제한하고,
+[s3:GetObject](https://docs.aws.amazon.com/cli/latest/reference/s3api/get-object.html)는 `unigate/prod/daily/*`와 `unigate/prod/manual/*` 객체에만 허용합니다. 접두사를 바꿨다면 권한 범위도 맞춥니다.
+
+매번 `daily/YYYY/MM/DD/database.dump`와 `manual/YYYY/MM/DD/HHMMSS-<uuid>.dump` 중 크기가 0보다 크고 S3 `LastModified`가 가장 최근인 파일을 선택합니다.
+다운로드 시 ETag와 크기를 확인하고 오류가 나면 중단합니다. 실행 종료 시 임시 덤프를 정리합니다.
+
+#### Railway에서 기존 테스트 DB 교체
+
+**교체에 성공하면 기존 테스트 계정·세션·응시 기록 등 이전 테스트 DB 전체가 삭제됩니다.** 보존할 데이터는 먼저 별도로 백업합니다.
+
+1. 실행 중인 테스트 Backend에서 위의 복원 설정과 아래의 Django 설정을 확인합니다. `PGSERVICE`와 `PGHOSTADDR`는 설정하지 않습니다.
+   DB 계정은 대상 DB를 소유하고 [DB 이름 변경에 필요한 `CREATEDB` 권한](https://www.postgresql.org/docs/16/sql-alterdatabase.html)과 같은 서버의 관리용 `postgres` DB 접속 권한이 있어야 합니다.
+   `postgres`, `template0`, `template1`은 교체할 수 없습니다. PostgreSQL 볼륨에 기존 DB와 새 복원본을 동시에 보관할 공간을 확보합니다.
+   기존 DB 전용 권한과 설정은 새 DB에 자동 승계되지 않으므로 별도 권한을 사용한다면 미리 확인하세요.
+2. `--reset`은 `DJANGO_ENV=test`를 명시한 경우에만 실행되며 현재 Backend의 `DB_*` 환경 변수로 교체 대상을 정합니다.
+   Railway Variables에서 `DB_HOST`, `DB_PORT`, `DB_NAME`이 교체할 테스트 DB를 가리키는지 확인하고 SSH 셸에서 환경 변수를 덮어쓰지 않습니다.
+3. 설정을 반영한 뒤 레플리카가 1개이고 두 예약 작업이 모두 꺼져 있는지 확인합니다. 점검 시간에는 요청 유입을 막고 진행 중인 요청이 끝나면 DB 클라이언트 연결을 닫습니다.
+   동시에 재배포하거나 복원을 중복 실행하지 않습니다. **테스트 Backend에 SSH로 접속**하여 아래 명령을 한 번 수동 실행합니다. 시작 명령이나 예약 작업에 등록하지 않습니다.
+
+```sh
+cd /app/backend
+python deploy/restore_test_db.py --latest-s3 --reset --restore
+```
+
+임시 DB에 최신 백업을 복원하고 그 DB에서만 `python manage.py migrate --noinput`을 자동 실행합니다. 필수 테이블을 확인한 뒤 한 트랜잭션에서 DB 이름을 교체하고 이전 테스트 DB를 삭제합니다.
+교체 시 다른 클라이언트가 연결되어 있으면 강제로 끊지 않고 중단합니다. 준비 실패나 교체 트랜잭션 롤백 시 기존 DB를 유지합니다.
+교체 도중 연결이 끊겨 결과가 불분명하거나 정리 경고가 나오면 재실행하지 않습니다. DB 관리자가 활성 DB와 남은 임시 DB(`unigate_load_*`)·이전 DB(`unigate_old_*`)를 확인한 뒤 정리합니다.
+
+#### Railway에서 새 빈 DB에 복원
+
+첫 기동 전에만 사용합니다. 필요하면 같은 환경에 위 설정을 넣은 일회성 복원 서비스를 두고 [Custom Start Command](https://docs.railway.com/deployments/start-command)로 Django 시작을 대체합니다.
+이 경우 [자동 배포](https://docs.railway.com/deployments/github-autodeploys)를 끄고 Restart Policy는 `Never`, 레플리카는 1개로 설정합니다. 헬스체크·예약 실행은 설정하지 않습니다.
+먼저 다음 명령으로 백업 목차와 대상 DB가 비어 있는지 검사합니다. DB에 쓰지 않습니다.
+
+```sh
+python deploy/restore_test_db.py --latest-s3
+```
+
+선택 시각과 검사 성공을 확인하고 아래 명령을 한 번 수동 실행합니다. 그사이 새 백업이 올라왔다면 최신 파일을 다시 선택합니다.
+일회성 서비스는 각 명령을 시작 명령으로 지정해 한 번씩 수동 배포하고 완료 후 종료합니다.
+
+```sh
+python deploy/restore_test_db.py --latest-s3 --restore
+```
+
+#### PC에서 이미 내려받은 백업을 새 빈 DB에 복원
+
+1. 복원 PC에 기존 백엔드 Python 환경을 준비하고 백업 생성 버전 이상의 `pg_restore`, `psql`을 PATH에 추가합니다.
+2. 신뢰할 수 있는 전체 `.dump` 한 개를 저장소 밖의 접근 제한된 암호화 저장소에 준비합니다.
 3. `backend/`에서 `.env.test`가 없을 때만 `.env.test.example`을 복사합니다. `DJANGO_ENV=test`를 유지하고 테스트 DB 전용 `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_SSLMODE`를 입력합니다.
-   복원 도구는 이 파일만 읽고 셸의 DB 설정을 무시합니다. 실행 PC에서 연결 가능한 단일 TCP 호스트와 포트, TLS(`require`, `verify-ca`, `verify-full`)가 필요합니다.
+   로컬 파일 모드는 이 파일만 읽고 셸의 DB 설정을 무시합니다. 실행 PC에서 연결 가능한 단일 TCP 호스트와 포트, TLS(`require`, `verify-ca`, `verify-full`)가 필요합니다.
    Railway 외부에서 복원한다면 테스트 DB의 외부 접속 주소를 쓰고, 작업 후 임시 외부 접근을 해제합니다.
 4. **Windows PowerShell의 `backend/`에서** 아래 예시 경로를 실제 파일 위치로 바꿔 실행합니다. 두 번째 명령만 DB에 씁니다.
 
@@ -1098,18 +1168,19 @@ Docker 실행 환경이나 운영 도메인에서 확인하지 못한 항목은 
 .\.venv\Scripts\python.exe deploy\restore_test_db.py "D:\Backups\database.dump" --restore
 ```
 
-첫 명령은 백업 목차에서 회원·마이그레이션·응시·문제 테이블 및 데이터 항목을 찾고 대상 DB가 비어 있는지 검사합니다.
-목차 검사는 전체 데이터의 무결성을 보증하지 않습니다. `--restore`도 같은 검사를 다시 수행하고 전체 백업을 한 트랜잭션으로 복원합니다.
-기존 테이블을 삭제하거나 덮어쓰지 않습니다. 다시 복원할 때도 빈 DB를 지정합니다.
+#### 공통 검증과 앱 시작
 
-복원 후 백업 시점의 마이그레이션 이력과 주요 테이블 건수를 대조하고 임시 덤프를 안전하게 정리합니다.
+모든 방식은 백업 목차에서 회원·마이그레이션·응시·문제 테이블과 데이터 항목을 확인합니다. 목차만으로 전체 데이터의 무결성을 보증할 수 없습니다.
+`--restore`는 백업을 한 트랜잭션으로 복원합니다. `--reset`을 생략하면 빈 DB에만 쓰며 로컬 `migrate`를 자동 실행하지 않습니다.
+반복 실행할 Backend에는 테스트 전용 설정을 유지할 수 있습니다. 복원 기능이 더 이상 필요 없으면 복원용 AWS 자격을 제거합니다. PC의 임시 덤프도 안전하게 정리합니다.
+
 컨테이너에는 파일 대신 `DJANGO_ENV=test`와 테스트 전용 런타임 변수를 직접 등록합니다.
 앱에는 내부 DB 주소, 별도 `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, HTTPS 테스트 주소인 `TOPIQ_PUBLIC_URL`이 필요합니다.
 테스트 모드는 디버그를 끄고 보안 쿠키를 사용합니다. 로컬에서 Django를 테스트 모드로 실행할 때는 해당 PowerShell 세션에서 `$env:DJANGO_ENV = "test"`를 먼저 지정합니다.
 
-기존 비밀번호와 개인 기록이 남습니다. 프론트엔드와 API·관리자 직접 접속 경로 모두 접근을 제한한 뒤 앱을 연결하세요.
-운영 결제·메일·AI·분석 키와 예약 작업은 비워 두거나 끄고 프론트엔드의 운영 분석 태그도 별도로 확인하세요.
-앱 기동 후 마이그레이션이나 시험 만료 처리, 월별 크레딧 지급으로 복원본이 바뀔 수 있습니다.
+성공 로그 `Test database restored.`와 정리 경고 유무, 마이그레이션 이력, 주요 테이블 건수를 확인합니다.
+앱의 `GET /api/health/`가 200을 반환하는지 확인하고 테스트 계정으로 다시 로그인해 시험 목록을 점검한 뒤 테스트 접근을 재개합니다.
+앱 기동 후 마이그레이션이나 시험 만료 처리, 월별 크레딧 지급으로 복원본이 바뀔 수 있습니다. 로그에 접속 정보나 개인 기록을 남기지 않습니다.
 
 ## 배포 전 검증 기록 (2026-11-02)
 
