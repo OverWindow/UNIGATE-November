@@ -14,7 +14,7 @@ import useNavigationRouter from "@/lib/use-navigation-router";
 type Result = "reset" | "change";
 
 export default function PasswordConfirmForm() {
-  const { language, user, refreshSession } = useApp();
+  const { language, user, status, isTestEnvironment, refreshSession } = useApp();
   const p = passwordContent[language];
   const a = authContent[language];
   const token = useRef("");
@@ -97,9 +97,9 @@ export default function PasswordConfirmForm() {
     if (input instanceof HTMLInputElement) input.focus();
   }
 
-  if (user?.isDemo) return <>
+  if (isTestEnvironment || user?.isDemo) return <>
     <h1>{p.newPassword}</h1>
-    <p className="auth-description">{demoContent[language].password}</p>
+    <p className="auth-description">{isTestEnvironment ? a.testUnavailable : demoContent[language].password}</p>
     <Link className="text-link" href={localizedPath("/", language)}>{a.home}</Link>
   </>;
   if (result) return <>
@@ -112,7 +112,10 @@ export default function PasswordConfirmForm() {
   const sessionError = linkError === "password_session_mismatch" || linkError === "authentication_required";
   return <>
     <h1>{p.newPassword}</h1>
-    {!ready ? <p className="auth-state" role="status">{a.submitting}</p> : linkError ? <>
+    {!ready || status === "loading" ? <p className="auth-state" role="status">{a.submitting}</p> : status === "error" ? <>
+      <p className="auth-error" role="alert">{a.network}</p>
+      <button className="text-link" onClick={() => void refreshSession()}>{a.retry}</button>
+    </> : linkError ? <>
       <p className="auth-error verification-error" role="alert">
         {sessionError ? p.sessionMismatch : linkError === "password_link_expired" ? p.expired : linkError === "password_unavailable" ? p.unavailable : p.invalid}
       </p>

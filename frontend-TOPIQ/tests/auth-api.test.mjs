@@ -18,6 +18,15 @@ const api = await loadApi("../src/lib/auth/auth-api.ts");
 const { pbtRequest, submitOnPageExit } = await loadApi("../src/lib/exam/pbt-api.ts");
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 const user = { id: 1, email: "synthetic@example.invalid", nickname: "Learner", plusEndsAt: null, hasUsablePassword: true, isDemo: false };
+const session = { user, isTestEnvironment: false };
+const guest = { user: null, isTestEnvironment: false };
+
+test("test site restrictions are available before login and for signed-in users", async () => {
+  globalThis.fetch = async () => json({ error: "authentication_required", isTestEnvironment: true }, 401);
+  assert.deepEqual(await api.getSession(), { user: null, isTestEnvironment: true });
+  globalThis.fetch = async () => json({ user, isTestEnvironment: true });
+  assert.deepEqual(await api.getSession(), { user, isTestEnvironment: true });
+});
 
 test("demo sign-in and session refresh use the server deadline, including early expiry", async () => {
   const demo = { ...user, isDemo: true, plusEndsAt: "2027-01-01T00:00:00Z" };
@@ -25,9 +34,9 @@ test("demo sign-in and session refresh use the server deadline, including early 
   globalThis.fetch = async () => json({ user: demo });
   assert.deepEqual(await api.signIn(demo.email, "synthetic-only"), demo);
   demo.plusEndsAt = "2026-12-31T03:00:00Z";
-  assert.deepEqual(await api.getSession(), demo);
+  assert.deepEqual(await api.getSession(), { user: demo, isTestEnvironment: false });
   globalThis.fetch = async () => json({ error: "authentication_required" }, 401);
-  assert.equal(await api.getSession(), null);
+  assert.deepEqual(await api.getSession(), guest);
 });
 
 test("Google posts use same-origin CSRF, bind the pending flow and rotate CSRF after linking", async () => {
@@ -205,7 +214,7 @@ test("expiry, provider failure and resend cooldown remain distinct errors", asyn
 
 test("anonymous session is different from failed connection", async () => {
   globalThis.fetch = async () => json({ error: "authentication_required" }, 401);
-  assert.equal(await api.getSession(), null);
+  assert.deepEqual(await api.getSession(), guest);
   globalThis.fetch = async () => { throw new TypeError("offline"); };
   await assert.rejects(api.getSession(), error => error.code === "network_error");
   globalThis.fetch = async () => json({ error: "server_error" }, 500);
@@ -216,12 +225,12 @@ test("overlapping session checks share only the pending read, including failed r
   const replies = [json({ user }), json({ error: "server_error" }, 503), json({}, 401)];
   let calls = 0;
   globalThis.fetch = async () => replies[calls++];
-  assert.deepEqual(await Promise.all([api.getSession(), api.getSession()]), [user, user]);
+  assert.deepEqual(await Promise.all([api.getSession(), api.getSession()]), [session, session]);
   assert.equal(calls, 1);
   const failed = await Promise.allSettled([api.getSession(), api.getSession()]);
   assert.ok(failed.every(result => result.status === "rejected" && result.reason.status === 503));
   assert.equal(calls, 2);
-  assert.equal(await api.getSession(), null);
+  assert.deepEqual(await api.getSession(), guest);
   assert.equal(calls, 3);
 });
 
@@ -235,7 +244,7 @@ test("expiry checks share only requests started at or after the deadline", async
   const atExpiry = api.getSession(1000);
   const concurrent = api.getSession(1000);
   assert.equal(calls, 2);
-  assert.deepEqual(await Promise.all([before, atExpiry, concurrent]), [user, null, null]);
+  assert.deepEqual(await Promise.all([before, atExpiry, concurrent]), [session, guest, guest]);
 });
 
 test("a late session read cannot be shared across login or logout or clear a newer read", async () => {
@@ -254,7 +263,7 @@ test("a late session read cannot be shared across login or logout or clear a new
   const signedIn = api.getSession();
   assert.equal(reads.length, 2);
   reads[0].resolve(json({}, 401));
-  assert.equal(await before, null);
+  assert.deepEqual(await before, guest);
   const concurrent = api.getSession();
   assert.equal(reads.length, 2);
   await api.signOut();
@@ -262,7 +271,7 @@ test("a late session read cannot be shared across login or logout or clear a new
   assert.equal(reads.length, 3);
   reads[1].resolve(json({ user }));
   reads[2].resolve(json({}, 401));
-  assert.deepEqual(await Promise.all([signedIn, concurrent, after]), [user, user, null]);
+  assert.deepEqual(await Promise.all([signedIn, concurrent, after]), [session, session, guest]);
 });
 
 test("session data is validated and requested without shared caching", async () => {
@@ -272,11 +281,11 @@ test("session data is validated and requested without shared caching", async () 
     assert.equal(options.credentials, "same-origin");
     return json({ user });
   };
-  assert.deepEqual(await api.getSession(), user);
+  assert.deepEqual(await api.getSession(), session);
   globalThis.fetch = async () => json({ user: { ...user, hasUsablePassword: false } });
-  assert.equal((await api.getSession()).hasUsablePassword, false);
+  assert.equal((await api.getSession()).user.hasUsablePassword, false);
   globalThis.fetch = async () => json({ user: { id: user.id, email: user.email, nickname: user.nickname } });
-  assert.equal((await api.getSession()).hasUsablePassword, undefined);
+  assert.equal((await api.getSession()).user.hasUsablePassword, undefined);
   globalThis.fetch = async () => json({ user: { id: "invalid" } });
   await assert.rejects(api.getSession(), error => error.code === "server_error");
 });

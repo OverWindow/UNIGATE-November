@@ -11,8 +11,9 @@ import { billingTime, planAmount, plansContent } from "@/lib/plans-content";
 import { getMySubscription, openBillingPortal, WritingError, type ScheduledPlanChange, type SubscriptionAccount } from "@/lib/writing/writing-api";
 
 export default function SubscriptionSettings() {
-  const { user, status, language, refreshSession } = useApp();
+  const { user, status, language, refreshSession, isTestEnvironment } = useApp();
   const a = authContent[language];
+  if (isTestEnvironment) return <p className="text-muted">{a.testUnavailable}</p>;
   if (status === "loading") return <p role="status">{a.loading}</p>;
   if (status === "error") return <div className="catalog-status" role="alert">
     <p>{a.network}</p><button type="button" className="button credits-secondary" onClick={refreshSession}>{a.retry}</button>

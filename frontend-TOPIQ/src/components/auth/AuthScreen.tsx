@@ -22,7 +22,7 @@ import styles from "./AuthBackground.module.css";
 export default function AuthScreen({ mode, verification, returnPath }: {
   mode: "login" | "signup"; verification?: VerifiedEmail; returnPath?: string;
 }) {
-  const { language, status, refreshSession, login, signup } = useApp();
+  const { language, status, isTestEnvironment, refreshSession, login, signup } = useApp();
   const router = useRouter();
   const search = useSearchParams();
   const next = localizedPath(unlocalizedPath(safeReturnPath(returnPath || search.get("next"))), language);
@@ -45,6 +45,8 @@ export default function AuthScreen({ mode, verification, returnPath }: {
   const isLink = google?.step === "link";
   const isSignup = google ? google.step === "signup" : mode === "signup";
   const isSurvey = isSignup && signupStep === "survey";
+  const allowSignup = status === "anonymous" && !isTestEnvironment;
+  const blocked = isTestEnvironment && (!!google || (isSignup && !verification));
   const title = isLink ? t.googleLink : isSignup ? isSurvey ? s.title : t.signup : t.welcome;
   const expiresAt = google?.expiresAt ?? verification?.expiresAt;
   const loginHref = `${localizedPath("/login", language)}?next=${encodeURIComponent(next)}`;
@@ -147,16 +149,18 @@ export default function AuthScreen({ mode, verification, returnPath }: {
         {!isSignup && <AuthBackground />}
         <div className={`auth-card${isSignup ? " auth-signup-card" : " auth-login-card"}${isSurvey ? " auth-survey-card" : ""}`}>
           <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
-          {status === "anonymous" && !verification && !google && <GoogleButton onStep={continueGoogle} />}
+          {allowSignup && !verification && !google && <GoogleButton onStep={continueGoogle} />}
           {isLink && <p className="auth-description">{t.googleLinkHelp}</p>}
           {google?.needsEmail && <p className="auth-description">{t.googleEmailHelp}</p>}
-          {isSignup && (isSurvey || verification) && <p className="auth-description">{isSurvey ? s.description : e.finish}</p>}
+          {!blocked && isSignup && (isSurvey || verification) && <p className="auth-description">{isSurvey ? s.description : e.finish}</p>}
           {status === "loading" || status === "authenticated" ? (
             <p className="auth-state" role="status">{t.loading}</p>
           ) : status === "error" ? (
             <div className="auth-connection-error"><p role="alert">{t.network}</p><button className="button button-primary" onClick={() => void refreshSession()}>{t.retry}</button></div>
+          ) : blocked ? (
+            <p className="auth-description">{t.testUnavailable}</p>
           ) : expired ? (
-            <div className="auth-connection-error"><p role="alert">{google ? t.errors.google_restart : t.errors.email_verification_expired}</p><a className="button button-primary" href={signupHref}>{e.restart}</a></div>
+            <div className="auth-connection-error"><p role="alert">{google ? t.errors.google_restart : t.errors.email_verification_expired}</p>{allowSignup && <a className="button button-primary" href={signupHref}>{e.restart}</a>}</div>
           ) : isSignup && !verification && (!google || google.needsEmail) ? (
             <EmailVerificationRequest key={google?.flow || "email"} next={next} googleEmail={google?.email} googleFlow={google?.flow} />
           ) : (
@@ -179,7 +183,7 @@ export default function AuthScreen({ mode, verification, returnPath }: {
                   <div className="password-input"><input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete={isSignup ? "new-password" : "current-password"} maxLength={4096} required placeholder="••••••••" aria-invalid={!!fields.password} aria-describedby={fields.password ? "password-error" : isSignup ? "password-hint" : undefined} /><button type="button" className="password-toggle" aria-label={showPassword ? t.hide : t.show} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}</button></div>
                   {fields.password && <p className="field-error" id="password-error">{fieldMessage("password")}</p>}
                   {isSignup && <p className="field-hint" id="password-hint">{t.passwordHint}</p>}
-                  {!isSignup && !google && <Link className="text-link mt-2 inline-block text-sm" href={localizedPath("/forgot-password", language)}>{passwordContent[language].forgot}</Link>}
+                  {!isTestEnvironment && !isSignup && !google && <Link className="text-link mt-2 inline-block text-sm" href={localizedPath("/forgot-password", language)}>{passwordContent[language].forgot}</Link>}
                 </div>}
                 {isSignup && !google && <div className="auth-field">
                   <label htmlFor="password_confirm">{t.confirm}</label>
@@ -193,7 +197,7 @@ export default function AuthScreen({ mode, verification, returnPath }: {
                     setFields(current => Object.fromEntries(Object.entries(current).filter(([name]) => !(name in value) || invalid.includes(name))));
                   }} />}
                 {error && <p className="auth-error" role="alert">{message(error)}</p>}
-                {fields.verification_token && <div className="auth-error" role="alert"><p>{fieldMessage("verification_token")}</p><Link className="verification-change" href={signupHref}>{e.restart}</Link></div>}
+                {fields.verification_token && <div className="auth-error" role="alert"><p>{fieldMessage("verification_token")}</p>{allowSignup && <Link className="verification-change" href={signupHref}>{e.restart}</Link>}</div>}
                 <div className="auth-form-actions">
                   {isSurvey && <button type="button" className="text-link signup-back" onClick={() => { setSignupStep("account"); setError(""); focusField("nickname"); }}><ArrowLeft size={16} aria-hidden="true" /> {s.back}</button>}
                   <button type="submit" className="button button-primary auth-submit auth-compact-submit" aria-busy={pending}>{pending ? t.submitting : isLink ? t.googleLink : isSignup ? isSurvey ? s.finish : s.next : t.login}</button>
@@ -201,9 +205,9 @@ export default function AuthScreen({ mode, verification, returnPath }: {
               </fieldset>
             </form>
           )}
-          <p className="auth-switch">{google ? <a href={loginHref}>{t.login}</a> : <>
+          {(isSignup || allowSignup) && <p className="auth-switch">{google ? <a href={loginHref}>{t.login}</a> : <>
             {isSignup ? t.hasAccount : t.noAccount}<Link href={isSignup ? loginHref : signupHref}>{isSignup ? t.login : t.signup}</Link>
-          </>}</p>
+          </>}</p>}
         </div>
         <Link className="auth-home-link" href={localizedPath("/", language)}><ArrowLeft size={14} aria-hidden="true" /> {t.home}</Link>
       </main>

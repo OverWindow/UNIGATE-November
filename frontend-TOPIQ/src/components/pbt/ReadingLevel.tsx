@@ -23,12 +23,13 @@ import PbtQuestion from "./PbtQuestion";
 export default function ReadingLevel({ home = false, section = "reading" }: {
   home?: boolean; section?: Section;
 }) {
-  const { language, user, refreshSession } = useApp();
+  const { language, user, refreshSession, isTestEnvironment } = useApp();
   const router = useRouter();
   const userId = user?.id;
   const resultPath = localizedPath("/settings/ability", language);
   const next = encodeURIComponent(resultPath + "?placement=1");
   const t = readingLevelCopy[language];
+  const signIn = isTestEnvironment ? abilityCopy[language].claimLogin : t.signIn;
   const p = pbtContent[language];
   const [abilities, setAbilities] = useState<Abilities | null>(null);
   const [placement, setPlacement] = useState<Placement | null>(null);
@@ -144,10 +145,10 @@ export default function ReadingLevel({ home = false, section = "reading" }: {
       <X size={20} aria-hidden="true" />
     </button>
     {loginRequired ? <>
-      <p>{t.signIn}</p>
+      <p>{signIn}</p>
       <div className="pbt-dialog-actions">
-        <Link className="button pbt-secondary" onClick={() => trackChoice("signup")}
-          href={`${localizedPath("/signup", language)}?next=${next}`}>{authContent[language].signup}</Link>
+        {!isTestEnvironment && <Link className="button pbt-secondary" onClick={() => trackChoice("signup")}
+          href={`${localizedPath("/signup", language)}?next=${next}`}>{authContent[language].signup}</Link>}
         {login}
       </div>
     </> : error ? <div role="alert" className="pbt-alert">{error === "error" || error === "rateLimited" ? p[error] : t[error]}
@@ -175,7 +176,7 @@ export default function ReadingLevel({ home = false, section = "reading" }: {
 
   if (home) return <>
     {action}
-    {!user && <small>{loginRequired ? t.signIn : t.guestIntro}</small>}
+    {!user && <small>{loginRequired ? signIn : t.guestIntro}</small>}
     {modal}
   </>;
 
@@ -199,7 +200,7 @@ export default function ReadingLevel({ home = false, section = "reading" }: {
             <span>{ability.estimate} <strong>{gradeText(ability, estimate.minGrade, estimate.maxGrade)}</strong></span>
           </div>}
         </>
-        : loginRequired ? <p>{t.signIn}</p>
+        : loginRequired ? <p>{signIn}</p>
         : paused ? <p>{t.paused}</p>
         : <p>{user ? t.intro : t.guestIntro}</p>}
     </div>

@@ -55,7 +55,7 @@ class PbtError extends Error {
 }
 afterEach(() => { delete globalThis.window; });
 
-function dashboard({ user = { id: 1 }, language = "ko", claim = false, saved = account, claimed = saved } = {}) {
+function dashboard({ user = { id: 1 }, language = "ko", claim = false, saved = account, claimed = saved, isTestEnvironment = false } = {}) {
   const calls = [], events = [], effects = [], slots = [];
   let cursor, input, reset;
   const runtime = require("react/jsx-runtime");
@@ -82,7 +82,7 @@ function dashboard({ user = { id: 1 }, language = "ko", claim = false, saved = a
       },
     },
     "next/link": link,
-    "@/app/providers": { useApp: () => ({ user, language, status: user ? "authenticated" : "anonymous" }) },
+    "@/app/providers": { useApp: () => ({ user, language, isTestEnvironment, status: user ? "authenticated" : "anonymous" }) },
     "@/lib/analytics": { trackEvent: (...args) => events.push(args) },
     "@/lib/exam/pbt-api": {
       PbtError,
@@ -123,13 +123,20 @@ test("the account menu and settings list have localized skills links except for 
   const Header = component("components/SiteHeader", imports);
   for (const { code } of languages) {
     session.language = code;
-    for (const demo of [false, true]) {
+    for (const [demo, testSite] of [[false, false], [true, false], [false, true], [true, true]]) {
       session.user.isDemo = demo;
-      for (const element of [React.createElement(Header), await Settings()]) {
-        const html = renderToStaticMarkup(element);
+      session.isTestEnvironment = testSite;
+      const header = renderToStaticMarkup(React.createElement(Header));
+      const settings = renderToStaticMarkup(await Settings());
+      for (const html of [header, settings]) {
         assert.equal(html.includes('href="' + localizedPath("/settings/ability", code) + '"'), !demo);
         assert.equal(html.includes(abilityTitle[code]), !demo);
       }
+      assert.equal(header.includes('href="' + localizedPath("/plans", code) + '"'), !demo && !testSite);
+      for (const page of ["password", "subscription", "refunds"]) {
+        assert.equal(settings.includes('href="' + localizedPath("/settings/" + page, code) + '"'), !demo && !testSite);
+      }
+      assert.ok(settings.includes('href="' + localizedPath("/settings/exam-history", code) + '"'));
     }
   }
 });
@@ -144,6 +151,11 @@ test("signed-out and demo views do not fetch personal data and all locales prese
       assert.ok(html.includes(localizedPath(path, code) + "?next=" + encodeURIComponent(localizedPath("/settings/ability?placement=1", code))));
     }
     assert.deepEqual(anonymous.calls, []);
+    const testSite = dashboard({ user: null, language: code, claim: true, isTestEnvironment: true });
+    const testHtml = testSite.render();
+    assert.ok(testHtml.includes(abilityCopy[code].claimLogin));
+    assert.ok(testHtml.includes(localizedPath("/login", code) + "?next="));
+    assert.ok(!testHtml.includes("/signup"));
     const demo = dashboard({ user: { isDemo: true }, language: code, claim: true });
     assert.ok(demo.render().includes(abilityCopy[code].demo));
     assert.deepEqual(demo.calls, []);

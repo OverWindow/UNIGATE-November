@@ -32,6 +32,7 @@ SESSION_ID = "cs_test_credit_purchase"
 PRICE_ID = "price_FixtureCreditTopUp"
 AMOUNT = 7500
 TEST_SETTINGS = {
+    "DJANGO_ENV": "production",
     "STRIPE_SECRET_KEY": "local-unit-test-api-value",
     "STRIPE_WEBHOOK_SECRET": SIGNING_SECRET,
     "STRIPE_TRIAL_FINGERPRINT_KEY": "test-only-card-digest-key",

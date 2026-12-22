@@ -31,7 +31,7 @@ async function loadAbilities(claim: boolean) {
 }
 
 export default function AbilityDashboard({ claim }: { claim: boolean }) {
-  const { language, user, status, refreshSession } = useApp();
+  const { language, user, status, refreshSession, isTestEnvironment } = useApp();
   const a = authContent[language];
   const t = abilityCopy[language];
   if (status === "loading") return <p role="status">{a.loading}</p>;
@@ -42,12 +42,12 @@ export default function AbilityDashboard({ claim }: { claim: boolean }) {
   if (!user) {
     const next = encodeURIComponent(localizedPath("/settings/ability", language) + (claim ? "?placement=1" : ""));
     return <div className="catalog-status">
-      <p>{claim ? t.claim : t.signIn}</p>
+      <p>{!claim ? t.signIn : isTestEnvironment ? t.claimLogin : t.claim}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-3">
         <Link className="button button-primary" onClick={() => track("login")}
           href={`${localizedPath("/login", language)}?next=${next}`}>{a.login}</Link>
-        <Link className="button pbt-secondary" onClick={() => track("signup")}
-          href={`${localizedPath("/signup", language)}?next=${next}`}>{a.signup}</Link>
+        {!isTestEnvironment && <Link className="button pbt-secondary" onClick={() => track("signup")}
+          href={`${localizedPath("/signup", language)}?next=${next}`}>{a.signup}</Link>}
       </div>
     </div>;
   }

@@ -16,7 +16,7 @@ import ExamHistory from "@/app/settings/exam-history/ExamHistory";
 import ReadingLevel from "./ReadingLevel";
 
 export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFormat }) {
-  const { language, user, refreshSession } = useApp();
+  const { language, user, refreshSession, isTestEnvironment } = useApp();
   const basePath = localizedPath(`/${examFormat}`, language);
   const t = examCopy(language, examFormat);
   const loginLabel = writingContent[language].loginToOpen;
@@ -136,7 +136,7 @@ export default function PbtCatalog({ examFormat = "pbt" }: { examFormat?: ExamFo
         <p id="exam-plus-note">{t.plusRequired}</p>
         <div className="pbt-dialog-actions">
           <button type="button" className="button pbt-secondary" onClick={() => plusDialog.current?.close()}>{t.close}</button>
-          <Link className="button button-primary" href={localizedPath("/plans", language)}>{t.viewPlus}</Link>
+          {!isTestEnvironment && <Link className="button button-primary" href={localizedPath("/plans", language)}>{t.viewPlus}</Link>}
         </div>
       </dialog>}
       {user && <section className="pbt-catalog-history" aria-labelledby="pbt-catalog-history-title">

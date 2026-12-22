@@ -7,13 +7,14 @@ interface AuthContent {
   emailPlaceholder: string; nicknamePlaceholder: string;
   show: string; hide: string; submitting: string; loading: string;
   noAccount: string; hasAccount: string; home: string;
-  network: string; errors: Record<string, string>;
+  network: string; testUnavailable: string; errors: Record<string, string>;
   googleSignIn: string; opensInNewTab: string;
   googleLink: string; googleLinkHelp: string; googleEmailHelp: string;
 }
 
 export const authContent: Record<Language, AuthContent> = {
   ko: {
+    testUnavailable: "테스트 환경에서는 이 기능을 사용할 수 없어요.",
     googleSignIn: "Google로 로그인", opensInNewTab: "새 탭에서 열립니다",
     privacy: "개인정보 처리방침", terms: "서비스 이용약관",
     googleLink: "Google 계정 연결", googleLinkHelp: "이 이메일로 가입한 TOPIQ 계정이 있어요. 기존 TOPIQ 비밀번호를 입력하고 연결을 승인해 주세요.",
@@ -50,6 +51,7 @@ export const authContent: Record<Language, AuthContent> = {
     },
   },
   en: {
+    testUnavailable: "This feature is unavailable in the test environment.",
     googleSignIn: "Sign in with Google", opensInNewTab: "Opens in new tab",
     privacy: "Privacy Policy", terms: "Terms of Service",
     googleLink: "Link Google account", googleLinkHelp: "You have a TOPIQ account with this email. Enter your existing TOPIQ password to approve the link.",
@@ -86,6 +88,7 @@ export const authContent: Record<Language, AuthContent> = {
     },
   },
   id: {
+    testUnavailable: "Fitur ini tidak tersedia di lingkungan pengujian.",
     googleSignIn: "Login dengan Google", opensInNewTab: "Dibuka di tab baru",
     privacy: "Kebijakan Privasi", terms: "Ketentuan Layanan",
     googleLink: "Hubungkan akun Google", googleLinkHelp: "Email ini terdaftar di TOPIQ. Masukkan kata sandi TOPIQ untuk menyetujui penautan akun.",
@@ -122,6 +125,7 @@ export const authContent: Record<Language, AuthContent> = {
     },
   },
   zh: {
+    testUnavailable: "测试环境中无法使用此功能。",
     googleSignIn: "使用 Google 登录", opensInNewTab: "在新标签页中打开",
     privacy: "隐私政策", terms: "服务条款",
     googleLink: "关联 Google 账号", googleLinkHelp: "此邮箱已注册 TOPIQ 账号。请输入原有的 TOPIQ 密码，确认关联账号。",
@@ -158,6 +162,7 @@ export const authContent: Record<Language, AuthContent> = {
     },
   },
   vi: {
+    testUnavailable: "Tính năng này không khả dụng trong môi trường thử nghiệm.",
     googleSignIn: "Đăng nhập bằng Google", opensInNewTab: "Mở trong thẻ mới",
     privacy: "Chính sách quyền riêng tư", terms: "Điều khoản dịch vụ",
     googleLink: "Liên kết tài khoản Google", googleLinkHelp: "Email này đã được dùng để đăng ký TOPIQ. Nhập mật khẩu TOPIQ hiện tại để xác nhận liên kết.",

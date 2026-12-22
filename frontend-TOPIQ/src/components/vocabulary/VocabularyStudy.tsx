@@ -12,7 +12,7 @@ import VocabularyAudio from "./VocabularyAudio";
 import VocabularyExample from "./VocabularyExample";
 
 export default function VocabularyStudy({ id }: { id: string }) {
-  const { language, user, status } = useApp();
+  const { language, user, status, isTestEnvironment } = useApp();
   const access = user?.isDemo ? "demo" : user?.plusEndsAt;
   const t = vocabularyContent[language];
   const [data, setData] = useState<VocabularyDetail | null>(null);
@@ -78,7 +78,8 @@ export default function VocabularyStudy({ id }: { id: string }) {
   const word = data?.words[index];
   const meaning = word?.meanings[meaningLanguage]?.trim();
   if (error instanceof VocabularyError && error.code === "plus_required") return <div className="page-container vocabulary-status">
-    <p>{t.plusRequired}</p><Link className="button button-primary" href={localizedPath("/plans", language)}>{t.viewPlus}</Link>
+    <p>{t.plusRequired}</p>
+    {!isTestEnvironment && <Link className="button button-primary" href={localizedPath("/plans", language)}>{t.viewPlus}</Link>}
   </div>;
   return <div className="vocabulary-study">
     {error ? <div className="page-container vocabulary-status vocabulary-error" role="alert">

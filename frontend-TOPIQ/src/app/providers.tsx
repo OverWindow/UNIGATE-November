@@ -11,6 +11,7 @@ interface AppContextValue {
   language: Language;
   setLanguage: (language: Language) => void;
   user: AuthUser | null;
+  isTestEnvironment: boolean;
   status: "loading" | "anonymous" | "authenticated" | "error";
   refreshSession: () => Promise<void>;
   updatePlan: (userId: number, endsAt: string | null) => void;
@@ -28,6 +29,7 @@ const demoFocusInterval = 30_000;
 export default function Providers({ children, initialLanguage }: { children: ReactNode; initialLanguage: Language }) {
   const [language, setLanguageState] = useState<Language>(initialLanguage);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [isTestEnvironment, setIsTestEnvironment] = useState(false);
   const [status, setStatus] = useState<AppContextValue["status"]>("loading");
   const [creditBalance, setCreditBalance] = useState<CreditBalance | null>(null);
   const updatePlan = useCallback((userId: number, endsAt: string | null) => {
@@ -59,7 +61,7 @@ export default function Providers({ children, initialLanguage }: { children: Rea
       const session = generation.current;
       const stale = () => request !== latest || session !== generation.current;
       try {
-        const next = await getSession(now >= end ? end : 0);
+        const { user: next } = await getSession(now >= end ? end : 0);
         if (stale()) return;
         if (!next?.isDemo || next.id !== user?.id) {
           generation.current += 1;
@@ -83,7 +85,7 @@ export default function Providers({ children, initialLanguage }: { children: Rea
         const session = generation.current;
         setUser(current => current && current === user ? { ...current, plusEndsAt: null } : current);
         // A payment webhook may already have extended access beyond the local deadline.
-        void getSession().then(next => {
+        void getSession().then(({ user: next }) => {
           if (generation.current !== session || next?.id !== user?.id || !next?.plusEndsAt || Date.parse(next.plusEndsAt) <= Date.now()) return;
           setUser(current => current?.id === next.id && !current.plusEndsAt ? { ...current, plusEndsAt: next.plusEndsAt } : current);
         }).catch(() => {});
@@ -135,7 +137,8 @@ export default function Providers({ children, initialLanguage }: { children: Rea
     try {
       const next = await getSession();
       if (current !== generation.current) return;
-      applySession(next);
+      setIsTestEnvironment(next.isTestEnvironment);
+      applySession(next.user);
     } catch {
       if (current === generation.current) setStatus("error");
     }
@@ -164,8 +167,8 @@ export default function Providers({ children, initialLanguage }: { children: Rea
     if (current === generation.current) applySession(null);
   }, [applySession]);
 
-  const value = useMemo(() => ({ language, setLanguage, user, status, refreshSession, updatePlan, creditBalance, refreshCredits, login, signup, logout }),
-    [language, setLanguage, user, status, refreshSession, updatePlan, creditBalance, refreshCredits, login, signup, logout]);
+  const value = useMemo(() => ({ language, setLanguage, user, isTestEnvironment, status, refreshSession, updatePlan, creditBalance, refreshCredits, login, signup, logout }),
+    [language, setLanguage, user, isTestEnvironment, status, refreshSession, updatePlan, creditBalance, refreshCredits, login, signup, logout]);
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 

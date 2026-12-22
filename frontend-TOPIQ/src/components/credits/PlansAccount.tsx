@@ -16,13 +16,13 @@ import { usePlanRefresh } from "./PlanChangeControls";
 import PlanOffers from "./PlanOffers";
 
 export default function PlansAccount() {
-  const { user, status, language, refreshSession } = useApp();
+  const { user, status, language, refreshSession, isTestEnvironment } = useApp();
   const a = authContent[language];
   const p = plansContent[language];
   const search = useSearchParams();
-  if (user?.isDemo) return <div className="page-container credits-page">
+  if (isTestEnvironment || user?.isDemo) return <div className="page-container credits-page">
     <h1 className="section-heading">{a.plusPlans}</h1>
-    <p className="mt-4 text-muted">{demoContent[language].billing}</p>
+    <p className="mt-4 text-muted">{isTestEnvironment ? a.testUnavailable : demoContent[language].billing}</p>
     <Link className="text-link mt-4" href={localizedPath("/", language)}>{a.home}</Link>
   </div>;
   const purchase = search.get("purchase");
@@ -42,7 +42,8 @@ export default function PlansAccount() {
         }} />
       </div>
       : <MemberPlans key={user.id} userId={user.id} returnId={returnId} cancelled={cancelled} />}
-    <div className="billing-notice" id="plan-card-notice"><Info size={16} aria-hidden="true" /><p>{creditsContent[language].cardIssuerNotice}</p></div>
+    {(status === "anonymous" || status === "authenticated") &&
+      <div className="billing-notice" id="plan-card-notice"><Info size={16} aria-hidden="true" /><p>{creditsContent[language].cardIssuerNotice}</p></div>}
   </div>;
 }
 

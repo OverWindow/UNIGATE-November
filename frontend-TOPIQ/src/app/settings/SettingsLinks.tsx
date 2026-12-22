@@ -7,9 +7,14 @@ import { trackEvent } from "@/lib/analytics";
 import { localizedPath } from "@/lib/locale-path";
 
 export default function SettingsLinks({ links }: { links: { path: string; label: string; demo?: boolean }[] }) {
-  const { language, user } = useApp();
+  const { language, user, status, isTestEnvironment } = useApp();
+  const restricted = isTestEnvironment || status === "loading" || status === "error";
+  const visibleLinks = links.filter(({ path, demo }) => {
+    if (user?.isDemo) return demo;
+    return !restricted || !["/settings/password", "/settings/subscription", "/settings/refunds"].includes(path);
+  });
   return <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
-    {links.map(({ path, label, demo }) => user?.isDemo && !demo ? null : (
+    {visibleLinks.map(({ path, label }) => (
       <li key={path}>
         <Link href={localizedPath(path, language)}
           onClick={path === "/settings/ability" ? () => trackEvent("select_content", {

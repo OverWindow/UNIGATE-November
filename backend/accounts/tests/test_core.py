@@ -82,6 +82,22 @@ class AccountApiTests(AuthClientMixin, TestCase):
         self.assertIn("no-store", response["Cache-Control"])
         self.assertNotIn(PASSWORD, response.content.decode())
 
+    @override_settings(DJANGO_ENV="test")
+    def test_email_login_and_credit_history_remain_available_on_test_site(self):
+        user = self.create_user()
+        login = self.post("/api/auth/login/", {"email": user.email, "password": PASSWORD})
+        self.assertEqual(login.status_code, 200)
+        session = self.client.get("/api/auth/me/").json()
+        self.assertIs(session["isTestEnvironment"], True)
+        self.assertEqual(session["user"]["id"], user.pk)
+        self.assertEqual(self.client.get("/api/credits/").status_code, 200)
+        self.assertEqual(self.client.get("/api/credits/transactions/").status_code, 200)
+        self.assertEqual(self.client.get("/api/plans/").json(), {"error": "test_restricted"})
+        change = self.post("/api/auth/password/request/", {"purpose": "change"}, token=login.json()["csrfToken"])
+        self.assertEqual(change.json(), {"error": "test_restricted"})
+        with self.settings(DJANGO_ENV="production"):
+            self.assertNotIn("isTestEnvironment", self.client.get("/api/auth/me/").json())
+
     def test_nickname_can_be_shared(self):
         self.create_user(first_name="학습자")
         response = self.post("/api/auth/signup/", self.payload("second@example.invalid"))

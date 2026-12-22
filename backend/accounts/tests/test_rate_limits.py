@@ -88,7 +88,7 @@ class RateLimitStorageTests(TestCase):
             self.assertEqual(RateLimit.objects.count(), 0)
 
 
-@override_settings(PASSWORD_HASHERS=FAST_HASHERS)
+@override_settings(DJANGO_ENV="production", PASSWORD_HASHERS=FAST_HASHERS)
 class RateLimitFailureApiTests(AuthClientMixin, TestCase):
     def setUp(self):
         self.client, self.token = self.csrf_client()

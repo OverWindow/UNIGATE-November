@@ -23,7 +23,7 @@ export default function VocabularyCatalog({ bubbleTypingAvailable }: { bubbleTyp
 }
 
 function CatalogPage({ level, page, showBubbleTyping }: { level: number; page: number; showBubbleTyping: boolean }) {
-  const { language, user } = useApp();
+  const { language, user, status, isTestEnvironment } = useApp();
   const t = vocabularyContent[language];
   const [data, setData] = useState<{ levels: VocabularyLevel[]; catalog: VocabularyCatalogData } | null>(null);
   const [error, setError] = useState<{ level: number; page: number; cause: unknown } | null>(null);
@@ -103,7 +103,8 @@ function CatalogPage({ level, page, showBubbleTyping }: { level: number; page: n
       <p id="vocabulary-plus-note">{t.plusRequired}</p>
       <div className="vocabulary-plus-actions">
         <button type="button" className="button vocabulary-secondary" onClick={() => plusDialog.current?.close()}>{closeLabel}</button>
-        <Link className="button button-primary" href={localizedPath("/plans", language)}>{t.viewPlus}</Link>
+        {!isTestEnvironment && (status === "authenticated" || status === "anonymous") &&
+          <Link className="button button-primary" href={localizedPath("/plans", language)}>{t.viewPlus}</Link>}
       </div>
     </dialog>
   </>;

@@ -356,6 +356,56 @@ test("the desktop and mobile menus put localized plans after home and mark the c
   }
 });
 
+test("test auth keeps email login and valid email links without Google, mail or password actions", () => {
+  const { authContent } = require("../src/lib/auth/auth-content.ts");
+  imports["./AuthBackground"] = imports["../LearnerSurveyForm"] = { default: () => null };
+  imports["./AuthBackground.module.css"] = { default: {} };
+  imports["./GoogleButton"] = { default: () => React.createElement("button", null, "Google") };
+  imports["./EmailVerificationRequest"] = load("components/auth/EmailVerificationRequest.tsx");
+  imports["./survey-catalog.json"] = { default: require("../src/lib/survey-catalog.json") };
+  imports["@/lib/learner-survey"] = load("lib/learner-survey.ts");
+  const { default: AuthScreen } = load("components/auth/AuthScreen.tsx");
+  const login = () => React.createElement(AuthScreen, { mode: "login" });
+  const signup = verification => React.createElement(AuthScreen, { mode: "signup", verification });
+  const reset = () => React.createElement(PasswordRequestForm, { purpose: "reset" });
+  const events = [];
+  window.gtag = (...args) => events.push(args);
+  window.location.hash = "#token=fixture";
+  window.history.replaceState = () => { window.location.hash = ""; };
+  session.user = null;
+  for (const status of ["loading", "error"]) {
+    session.status = status;
+    const pending = mount(login, () => signup(), reset);
+    assert.doesNotMatch(pending.html, /<form|Google|forgot-password|href="[^"]*\/signup/);
+    pending.unmount();
+  }
+  session.status = "anonymous";
+  session.isTestEnvironment = true;
+  for (const [language] of languagePaths) {
+    session.language = language;
+    const direct = mount(() => signup(), () => signup({ googleFlow: "fixture" }), reset, PasswordConfirmForm,
+      () => React.createElement(PasswordRequestForm, { purpose: "change" }));
+    assert.equal(direct.html.split(authContent[language].testUnavailable).length - 1, 5);
+    assert.doesNotMatch(direct.html, /<form|Google/);
+    direct.unmount();
+    const available = mount(login, () => signup({ email: "learner@example.test", token: "fixture" }));
+    assert.match(available.html, /autoComplete="current-password"/i);
+    assert.match(available.html, /name="nickname"/);
+    assert.doesNotMatch(available.html, /Google|forgot-password|href="[^"]*\/signup/);
+    available.unmount();
+  }
+  assert.deepEqual(requests, []);
+  assert.deepEqual(events, []);
+  assert.equal(window.location.hash, "");
+  session.isTestEnvironment = false;
+  const normal = mount(login, () => signup(), reset);
+  assert.match(normal.html, /Google/);
+  assert.match(normal.html, /forgot-password/);
+  assert.match(normal.html, /href="[^"]*\/signup/);
+  assert.equal(normal.html.match(/<form/g)?.length, 3);
+  normal.unmount();
+});
+
 test("demo accounts show the editable KST deadline and keep learning links without billing or password actions", async () => {
   const { demoContent } = require("../src/lib/demo-content.ts");
   window.location.hash = "";
@@ -386,16 +436,41 @@ test("demo accounts show the editable KST deadline and keep learning links witho
   assert.deepEqual(requests, []);
 });
 
-test("demo wallet keeps the balance and ledger without loading a payment history, a price or a returned checkout", async () => {
-  session.user = { id: 1, isDemo: true };
-  for (const query of [{}, { history: "payments" }, { purchase: crypto.randomUUID() }]) {
-    search = new URLSearchParams(query);
-    const wallet = mount(CreditsAccount);
-    assert.doesNotMatch(wallet.html, /credits-topup|credit-card-notice/);
-    await setImmediate();
-    assert.deepEqual(requests.splice(0).map(request => request.url), ["/api/credits/", "/api/credits/transactions/?page=1"]);
-    wallet.unmount();
+test("demo and test wallets keep the balance and ledger without loading payments or a returned checkout", async () => {
+  for (const isTestEnvironment of [false, true]) {
+    session.isTestEnvironment = isTestEnvironment;
+    session.user = { id: 1, isDemo: !isTestEnvironment };
+    for (const query of [{}, { history: "payments" }, { purchase: crypto.randomUUID() }]) {
+      search = new URLSearchParams(query);
+      const wallet = mount(CreditsAccount);
+      assert.doesNotMatch(wallet.html, /credits-topup|credit-card-notice/);
+      await setImmediate();
+      assert.deepEqual(requests.splice(0).map(request => request.url), ["/api/credits/", "/api/credits/transactions/?page=1"]);
+      wallet.unmount();
+    }
   }
+});
+
+test("test billing routes never start checkout, subscription, refund or order lookups for members or guests", async () => {
+  const { authContent } = require("../src/lib/auth/auth-content.ts");
+  const events = [];
+  window.gtag = (...args) => events.push(args);
+  session.isTestEnvironment = true;
+  search = new URLSearchParams({ purchase: crypto.randomUUID() });
+  for (const status of ["authenticated", "anonymous"]) {
+    session.status = status;
+    session.user = status === "authenticated" ? { id: 1 } : null;
+    for (const [language] of languagePaths) {
+      session.language = language;
+      const direct = mount(PlansAccount, RefundSettings, SubscriptionSettings);
+      assert.equal(direct.html.split(authContent[language].testUnavailable).length - 1, 3);
+      assert.doesNotMatch(direct.html, /data-plans-checkout|plan-card-notice|login\?next|<button/);
+      direct.unmount();
+    }
+  }
+  await setImmediate();
+  assert.deepEqual(requests, []);
+  assert.deepEqual(events, []);
 });
 
 test("guests can browse all plans and each Plus card returns them to plans after login", () => {

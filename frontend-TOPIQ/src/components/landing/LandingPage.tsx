@@ -18,7 +18,9 @@ import instituteLogo from "../../../public/brand/niied-logo.png";
 import styles from "./LandingPage.module.css";
 
 export default function LandingPage() {
-  const { language, user, status } = useApp();
+  const { language, user, status, isTestEnvironment } = useApp();
+  const sessionReady = status === "anonymous" || status === "authenticated";
+  const showPlans = sessionReady && !user?.isDemo && !isTestEnvironment;
   const t = homeContent[language];
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -37,7 +39,7 @@ export default function LandingPage() {
     sections.forEach(section => observer.observe(section));
     main.dataset.revealReady = "true";
     return () => observer.disconnect();
-  }, []);
+  }, [showPlans]);
 
   return <>
     <SiteHeader />
@@ -50,7 +52,7 @@ export default function LandingPage() {
               <p className={styles.description}>{t.hero.description}</p>
               <div className={styles.heroActions}>
                 <Link className={`button ${styles.heroAction}`} href={localizedPath("/pbt", language)}>{t.hero.action}</Link>
-                {(status === "anonymous" || status === "authenticated") && !user?.isDemo &&
+                {sessionReady && !user?.isDemo &&
                   <ReadingLevel key={user?.id ?? "guest"} home />}
               </div>
             </div>
@@ -65,7 +67,7 @@ export default function LandingPage() {
         </section>
 
         <div className={styles.flow}>
-          {!user?.isDemo && <div className={styles.plans}>
+          {showPlans && <div className={styles.plans}>
             <InteractiveDots />
             <HomeCards language={language} />
           </div>}

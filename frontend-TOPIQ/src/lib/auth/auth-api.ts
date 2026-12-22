@@ -79,7 +79,12 @@ function parseUser(value: unknown): AuthUser {
     plusEndsAt: typeof end === "string" && Number.isFinite(Date.parse(end)) ? end : null };
 }
 
-let pendingSession: { startedAt: number; result: Promise<AuthUser | null> } | undefined;
+interface Session {
+  user: AuthUser | null;
+  isTestEnvironment: boolean;
+}
+
+let pendingSession: { startedAt: number; result: Promise<Session> } | undefined;
 
 async function post(path: string, body: object): Promise<Record<string, unknown> | null> {
   const response = await withCsrfToken(AuthError, token => request(path, {
@@ -106,14 +111,14 @@ async function post(path: string, body: object): Promise<Record<string, unknown>
   return data;
 }
 
-async function readSession(): Promise<AuthUser | null> {
+async function readSession(): Promise<Session> {
   const response = await request("/api/auth/me/");
-  if (response.status === 401) return null;
-  if (!response.ok) throw new AuthError("server_error", response.status);
-  return parseUser((await readJson(response)).user);
+  if (!response.ok && response.status !== 401) throw new AuthError("server_error", response.status);
+  const data = await readJson(response);
+  return { user: response.status === 401 ? null : parseUser(data.user), isTestEnvironment: data.isTestEnvironment === true };
 }
 
-export function getSession(notBefore = 0): Promise<AuthUser | null> {
+export function getSession(notBefore = 0): Promise<Session> {
   // An expiry check must not reuse a request sent before the deadline.
   if (pendingSession && pendingSession.startedAt >= notBefore) return pendingSession.result;
   const startedAt = Date.now();

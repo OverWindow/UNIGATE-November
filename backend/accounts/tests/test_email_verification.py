@@ -17,7 +17,7 @@ from ..models import RateLimit
 from .test_core import AuthClientMixin, FAST_HASHERS
 
 
-@override_settings(PASSWORD_HASHERS=FAST_HASHERS)
+@override_settings(DJANGO_ENV="production", PASSWORD_HASHERS=FAST_HASHERS)
 class EmailVerificationApiTests(AuthClientMixin, TestCase):
     def setUp(self):
         self.client, self.token = self.csrf_client()

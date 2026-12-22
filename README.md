@@ -1178,6 +1178,13 @@ python deploy/restore_test_db.py --latest-s3 --restore
 앱에는 내부 DB 주소, 별도 `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, HTTPS 테스트 주소인 `TOPIQ_PUBLIC_URL`이 필요합니다.
 테스트 모드는 디버그를 끄고 보안 쿠키를 사용합니다. 로컬에서 Django를 테스트 모드로 실행할 때는 해당 PowerShell 세션에서 `$env:DJANGO_ENV = "test"`를 먼저 지정합니다.
 
+TOPIQ 테스트 프론트엔드는 빌드 시 `DJANGO_BACKEND_URL`을 **테스트 백엔드**로 지정합니다. `DJANGO_ENV=test`인 백엔드만 `GET /api/auth/me/` 응답에 로그인 전후 모두 `isTestEnvironment: true`를 포함합니다. 프론트엔드는 이 값으로 관련 메뉴를 숨기고, 백엔드는 다음 요청을 직접 차단합니다.
+
+- Google 로그인·가입·계정 연결, 회원가입 인증 메일 발송·재발송, 비밀번호 재설정·변경 요청과 완료
+- 크레딧 구매, Plus 구독·무료 체험, 결제 내역 조회·환불, 구독 관리, Stripe 고객 포털과 결제 웹훅
+
+이메일·비밀번호 로그인, 유효한 일반 이메일 인증 링크를 통한 가입 완료, 학습, 크레딧 잔액과 사용 내역 조회는 유지합니다. 별도 프론트엔드 플래그나 DB 변경은 필요 없습니다.
+
 성공 로그 `Test database restored.`와 정리 경고 유무, 마이그레이션 이력, 주요 테이블 건수를 확인합니다.
 앱의 `GET /api/health/`가 200을 반환하는지 확인하고 테스트 계정으로 다시 로그인해 시험 목록을 점검한 뒤 테스트 접근을 재개합니다.
 앱 기동 후 마이그레이션이나 시험 만료 처리, 월별 크레딧 지급으로 복원본이 바뀔 수 있습니다. 로그에 접속 정보나 개인 기록을 남기지 않습니다.

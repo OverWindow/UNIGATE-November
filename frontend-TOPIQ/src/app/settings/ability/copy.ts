@@ -3,6 +3,7 @@ import type { Language } from "@/lib/locale-path";
 const ko = {
   signIn: "로그인하면 내 레벨과 예상 급수를 확인할 수 있어요.",
   claim: "진단을 시작한 뒤 24시간 안에 같은 브라우저에서 로그인하거나 가입해 주세요.",
+  claimLogin: "결과를 보려면 진단을 시작한 뒤 24시간 안에 같은 브라우저에서 로그인해 주세요.",
   expired: "이 브라우저에서 완료된 진단을 찾지 못했어요. 아래에는 계정에 저장된 기록만 표시됩니다.",
   demo: "데모 계정에서는 내 실력을 볼 수 없어요.",
   guest: "이번 비회원 진단", saved: "내 계정 기록",
@@ -28,6 +29,7 @@ export const abilityCopy: Record<Language, typeof ko> = {
   en: {
     signIn: "Sign in to see your skills and estimated TOPIK level.",
     claim: "Sign in or create an account in this browser within 24 hours of starting the test.",
+    claimLogin: "To view your results, sign in on this browser within 24 hours of starting the test.",
     expired: "No completed test was found in this browser. Only results saved to your account are shown.",
     demo: "My skills is unavailable on demo accounts.",
     guest: "Your guest test", saved: "Your account",
@@ -50,6 +52,7 @@ export const abilityCopy: Record<Language, typeof ko> = {
   id: {
     signIn: "Masuk untuk melihat kemampuan dan perkiraan level TOPIK kamu.",
     claim: "Masuk atau daftar di browser ini dalam 24 jam sejak tes dimulai.",
+    claimLogin: "Untuk melihat hasil, masuk di browser ini dalam 24 jam sejak tes dimulai.",
     expired: "Hasil tes tidak ditemukan di browser ini. Hanya data yang tersimpan di akunmu yang ditampilkan.",
     demo: "Kemampuan saya tidak tersedia di akun demo.",
     guest: "Tes sebagai tamu", saved: "Catatan akun saya",
@@ -72,6 +75,7 @@ export const abilityCopy: Record<Language, typeof ko> = {
   zh: {
     signIn: "登录后即可查看各项能力和预估的 TOPIK 等级。",
     claim: "请在开始测试后 24 小时内，使用同一浏览器登录或注册。",
+    claimLogin: "请在开始测试后 24 小时内使用同一浏览器登录，查看测试结果。",
     expired: "在此浏览器中未找到已完成的测试。下方只显示账号中保存的记录。",
     demo: "演示账号无法查看“我的水平”。",
     guest: "本次游客测试", saved: "我的账号记录",
@@ -94,6 +98,7 @@ export const abilityCopy: Record<Language, typeof ko> = {
   vi: {
     signIn: "Đăng nhập để xem năng lực và cấp TOPIK dự kiến.",
     claim: "Hãy đăng nhập hoặc đăng ký trên trình duyệt này trong vòng 24 giờ từ khi bắt đầu kiểm tra.",
+    claimLogin: "Để xem kết quả, hãy đăng nhập trên trình duyệt này trong vòng 24 giờ kể từ khi bắt đầu kiểm tra.",
     expired: "Không tìm thấy bài đã hoàn thành trên trình duyệt này. Bên dưới chỉ hiển thị kết quả đã lưu trong tài khoản.",
     demo: "Tài khoản demo không thể xem mục Năng lực của tôi.",
     guest: "Kết quả khi chưa đăng nhập", saved: "Kết quả trong tài khoản",

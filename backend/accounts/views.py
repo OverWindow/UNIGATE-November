@@ -3,6 +3,7 @@ import logging
 from functools import wraps
 from uuid import uuid4
 
+from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django import forms
 from django.core.exceptions import RequestDataTooBig, ValidationError
@@ -216,9 +217,10 @@ def logout_view(request):
 @never_cache
 @require_GET
 def me(request):
+    environment = {"isTestEnvironment": True} if settings.DJANGO_ENV == "test" else {}
     if not request.user.is_authenticated:
-        return api_response({"error": "authentication_required"}, status=401)
-    return api_response({"user": user_data(request.user)})
+        return api_response({"error": "authentication_required", **environment}, status=401)
+    return api_response({"user": user_data(request.user), **environment})
 
 
 @never_cache

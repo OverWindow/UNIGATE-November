@@ -21,7 +21,8 @@ export function Logo({ className = "", loading = "lazy" }: { className?: string;
 }
 
 export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: string; onBeforeLogout?: (logout: () => void) => void }) {
-  const { language, setLanguage, user, status, refreshSession, logout } = useApp();
+  const { language, setLanguage, user, status, refreshSession, logout, isTestEnvironment } = useApp();
+  const showPlans = !isTestEnvironment && !user?.isDemo && (status === "anonymous" || status === "authenticated");
   const pathname = usePathname();
   const routePath = unlocalizedPath(pathname);
   const router = useRouter();
@@ -61,7 +62,7 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
     finally { setLoggingOut(false); }
   }
 
-  const navigation = navigationPaths.map((href, index) => user?.isDemo && href === "/plans" ? null : (
+  const navigation = navigationPaths.map((href, index) => !showPlans && href === "/plans" ? null : (
     <Link key={href} href={localizedPath(href, language)}
       aria-current={routePath === href || ((href === "/vocabulary" || href === "/writing") && routePath.startsWith(`${href}/`)) ? "page" : undefined}
       onClick={() => {
@@ -156,7 +157,7 @@ export default function SiteHeader({ authHref, onBeforeLogout }: { authHref?: st
                       <CreditCard size={19} strokeWidth={1.7} aria-hidden="true" />
                       <span>{a.credits}</span>
                     </Link>
-                    {!user.isDemo && <Link href={localizedPath("/plans", language)} aria-current={routePath === "/plans" ? "page" : undefined} onClick={() => setAccountOpen(false)}>
+                    {showPlans && <Link href={localizedPath("/plans", language)} aria-current={routePath === "/plans" ? "page" : undefined} onClick={() => setAccountOpen(false)}>
                       <Layers size={19} strokeWidth={1.7} aria-hidden="true" />
                       <span>{a.plusPlans}</span>
                     </Link>}

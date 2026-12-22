@@ -14,15 +14,16 @@ import { localizedPath } from "@/lib/locale-path";
 type Purpose = "reset" | "change";
 
 export default function PasswordRequestForm({ purpose }: { purpose: Purpose }) {
-  const { language, user, status, refreshSession } = useApp();
+  const { language, user, status, isTestEnvironment, refreshSession } = useApp();
   const a = authContent[language];
+  if (isTestEnvironment) return <p className="text-muted">{a.testUnavailable}</p>;
   if (user?.isDemo) return <p className="text-muted">{demoContent[language].password}</p>;
+  if (status === "loading") return <p role="status">{a.loading}</p>;
+  if (status === "error") return <>
+    <p className="auth-error" role="alert">{a.network}</p>
+    <button className="text-link" onClick={() => void refreshSession()}>{a.retry}</button>
+  </>;
   if (purpose === "change") {
-    if (status === "loading") return <p role="status">{a.loading}</p>;
-    if (status === "error") return <>
-      <p className="auth-error" role="alert">{a.network}</p>
-      <button className="text-link" onClick={() => void refreshSession()}>{a.retry}</button>
-    </>;
     if (!user) {
       const next = localizedPath("/settings/password", language);
       return <Link className="button button-primary" href={`${localizedPath("/login", language)}?next=${encodeURIComponent(next)}`}>{a.login}</Link>;

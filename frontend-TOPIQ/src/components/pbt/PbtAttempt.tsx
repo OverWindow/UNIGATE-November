@@ -29,7 +29,7 @@ function isDialogBackdrop(event: MouseEvent<HTMLDialogElement>) {
 }
 
 export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: { id: string; review?: boolean; examFormat?: ExamFormat }) {
-  const { language, user, status, refreshSession } = useApp();
+  const { language, user, status, refreshSession, isTestEnvironment } = useApp();
   const basePath = localizedPath(`/${examFormat}`, language);
   // A language switch must not re-enter the test or tear down the timed exit guard.
   const currentBasePath = useEffectEvent(() => basePath);
@@ -337,7 +337,8 @@ export default function PbtAttempt({ id, review = false, examFormat = "pbt" }: {
       {(review || !attempt) && <div className={review ? undefined : "pbt-exam-width pbt-exam-loading"}>
         <Link className="text-link pbt-back" href={basePath}><ArrowLeft size={14} aria-hidden="true" /> {t.back}</Link>
         {error ? <div className="pbt-alert" role="alert">{pbtErrorMessage(error, t)} {error instanceof PbtError && error.code === "plus_required"
-          ? <Link href={localizedPath("/plans", language)}>{t.viewPlus}</Link> : <button onClick={retry}>{t.retry}</button>}</div> : !attempt && <p role="status">{t.loading}</p>}
+          ? !isTestEnvironment && <Link href={localizedPath("/plans", language)}>{t.viewPlus}</Link>
+          : <button onClick={retry}>{t.retry}</button>}</div> : !attempt && <p role="status">{t.loading}</p>}
       </div>}
       {attempt && <>
         {review ? <section className="pbt-result-summary">

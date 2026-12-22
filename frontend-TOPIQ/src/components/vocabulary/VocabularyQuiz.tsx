@@ -10,7 +10,7 @@ import { defaultMeaningLanguage, vocabularyContent } from "@/lib/vocabulary/voca
 import { localizedPath } from "@/lib/locale-path";
 
 export default function VocabularyQuiz({ id }: { id: string }) {
-  const { language, user, status } = useApp();
+  const { language, user, status, isTestEnvironment } = useApp();
   const access = user?.isDemo ? "demo" : user?.plusEndsAt;
   const t = vocabularyContent[language];
   const [data, setData] = useState<QuizData | null>(null);
@@ -92,7 +92,8 @@ export default function VocabularyQuiz({ id }: { id: string }) {
   }
 
   if (error instanceof VocabularyError && error.code === "plus_required") return <div className="page-container vocabulary-status">
-    <p>{t.plusRequired}</p><Link className="button button-primary" href={localizedPath("/plans", language)}>{t.viewPlus}</Link>
+    <p>{t.plusRequired}</p>
+    {!isTestEnvironment && <Link className="button button-primary" href={localizedPath("/plans", language)}>{t.viewPlus}</Link>}
   </div>;
   return <div className="page-container vocabulary-quiz">
     <header className="vocabulary-quiz-header">

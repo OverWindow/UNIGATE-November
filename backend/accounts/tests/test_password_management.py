@@ -25,7 +25,7 @@ def confirmation(proof, password=NEW_PASSWORD):
     return {"token": proof, "new_password": password, "new_password_confirm": password}
 
 
-@override_settings(PASSWORD_HASHERS=FAST_HASHERS)
+@override_settings(DJANGO_ENV="production", PASSWORD_HASHERS=FAST_HASHERS)
 class PasswordManagementTests(AuthClientMixin, TestCase):
     def setUp(self):
         self.client, self.token = self.csrf_client()
@@ -219,7 +219,7 @@ class PasswordManagementTests(AuthClientMixin, TestCase):
         self.deliver.assert_not_called()
 
 
-@override_settings(PASSWORD_HASHERS=FAST_HASHERS)
+@override_settings(DJANGO_ENV="production", PASSWORD_HASHERS=FAST_HASHERS)
 class ConcurrentPasswordConfirmationTests(AuthClientMixin, TransactionTestCase):
     def test_only_one_concurrent_password_update_can_consume_a_link(self):
         user = get_user_model().objects.create_user(username="race", email="race@example.invalid", password=PASSWORD)

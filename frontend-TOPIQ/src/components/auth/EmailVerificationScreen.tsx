@@ -12,7 +12,7 @@ import AuthScreen from "./AuthScreen";
 import SiteHeader from "../SiteHeader";
 
 export default function EmailVerificationScreen() {
-  const { language, setLanguage } = useApp();
+  const { language, setLanguage, status, isTestEnvironment } = useApp();
   const [verified, setVerified] = useState<VerifiedEmail | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -57,7 +57,7 @@ export default function EmailVerificationScreen() {
             {canRetry && <button className="button button-primary auth-submit" onClick={() => {
               request.current = null; setError(""); setAttempt(attempt + 1);
             }}>{a.retry}</button>}
-            <Link className="verification-change" href={localizedPath("/signup", language)}>{t.restart}</Link>
+            {!isTestEnvironment && status === "anonymous" && <Link className="verification-change" href={localizedPath("/signup", language)}>{t.restart}</Link>}
           </> : <p className="auth-state" role="status">{t.checking}</p>}
         </div>
         <Link className="auth-home-link" href={localizedPath("/", language)}><ArrowLeft size={14} aria-hidden="true" /> {a.home}</Link>

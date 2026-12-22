@@ -129,14 +129,14 @@ test("session blocking suppresses a loaded tag, pending client IDs and demo even
 test("demo login, edits on focus, server extension at expiry and logout keep analytics in sync", async t => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 0 });
   const demo = seconds => ({ id: 1, isDemo: true, plusEndsAt: new Date(seconds * 1000).toISOString() });
-  let serverUser = demo(10);
+  let serverUser = null;
   const reads = [];
   const state = [];
   let cursor, cleanup;
   // Capture the provider's state and run just the demo session effect on each render.
   const Providers = component("app/providers", {
     "@/lib/auth/auth-api": {
-      getSession: async notBefore => { reads.push(notBefore); return serverUser; },
+      getSession: async notBefore => { reads.push(notBefore); return { user: serverUser, isTestEnvironment: true }; },
       signIn: async () => serverUser, signOut: async () => {},
     },
     "@/lib/writing/writing-api": {},
@@ -157,7 +157,13 @@ test("demo login, edits on focus, server extension at expiry and logout keep ana
     cursor = 0;
     return Providers({ initialLanguage: "ko" }).props.value;
   }
+  await render().refreshSession();
+  assert.equal(render().status, "anonymous");
+  assert.equal(render().isTestEnvironment, true);
+  reads.length = 0;
+  serverUser = demo(10);
   await render().login();
+  assert.equal(render().isTestEnvironment, true);
   assert.equal(window[disabledKey], true);
   render().updatePlan(1, null);
   assert.deepEqual(render().user, demo(10));
@@ -195,5 +201,6 @@ test("demo login, edits on focus, server extension at expiry and logout keep ana
   assert.equal(reads.length, count + 1);
   await render().logout();
   assert.equal(render().user, null);
+  assert.equal(render().isTestEnvironment, true);
   assert.equal(window[disabledKey], undefined);
 });

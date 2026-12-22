@@ -17,7 +17,7 @@ from vocabulary.views import can_access_set
 from .test_core import FAST_HASHERS, PASSWORD
 
 
-@override_settings(PASSWORD_HASHERS=FAST_HASHERS)
+@override_settings(DJANGO_ENV="production", PASSWORD_HASHERS=FAST_HASHERS)
 class DemoAccessTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(

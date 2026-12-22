@@ -13,22 +13,23 @@ import CreditPurchase from "./CreditPurchase";
 import PaymentHistory from "./PaymentHistory";
 
 export default function CreditsAccount() {
-  const { user, status, language, refreshSession } = useApp();
+  const { user, status, language, refreshSession, isTestEnvironment } = useApp();
+  const billingEnabled = !isTestEnvironment && !user?.isDemo && (status === "authenticated" || status === "anonymous");
   const t = creditsContent[language];
   const a = authContent[language];
   const search = useSearchParams();
-  const purchase = search.get("purchase");
+  const purchase = billingEnabled ? search.get("purchase") : null;
   const returnId = purchase && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(purchase) ? purchase : null;
   const cancelled = search.get("cancelled") === "1";
-  const history = search.get("history") === "payments";
+  const history = billingEnabled && search.get("history") === "payments";
   const next = history ? "/credits?history=payments" : returnId ? `/credits?purchase=${returnId}${cancelled ? "&cancelled=1" : ""}` : "/credits";
   return <div className="page-container credits-page">
     {status === "loading" ? <p className="catalog-status" role="status">{a.loading}</p>
       : status === "error" ? <div className="catalog-status" role="alert"><p>{a.network}</p><button className="button credits-secondary" onClick={() => void refreshSession()}>{a.retry}</button></div>
       : status !== "authenticated" || !user ? <div className="catalog-status"><p>{t.loginRequired}</p><Link className="button button-primary" href={`${localizedPath("/login", language)}?next=${encodeURIComponent(localizedPath(next, language))}`}>{a.login}</Link></div>
-      : history && !user.isDemo ? <PaymentHistory key={user.id} />
-      : <CreditWallet key={user.id} userId={user.id} returnId={returnId} cancelled={cancelled} />}
-    {!user?.isDemo && <div className="billing-notice" id="credit-card-notice"><Info size={16} aria-hidden="true" /><p>{t.cardIssuerNotice}</p></div>}
+      : history ? <PaymentHistory key={user.id} />
+      : <CreditWallet key={user.id} userId={user.id} billingEnabled={billingEnabled} returnId={returnId} cancelled={cancelled} />}
+    {billingEnabled && <div className="billing-notice" id="credit-card-notice"><Info size={16} aria-hidden="true" /><p>{t.cardIssuerNotice}</p></div>}
   </div>;
 }
 
@@ -39,8 +40,10 @@ interface WalletData {
   nextPage: number | null;
 }
 
-function CreditWallet({ userId, returnId, cancelled }: { userId: number; returnId: string | null; cancelled: boolean }) {
-  const { language, user, refreshSession, refreshCredits } = useApp();
+function CreditWallet({ userId, billingEnabled, returnId, cancelled }: {
+  userId: number; billingEnabled: boolean; returnId: string | null; cancelled: boolean;
+}) {
+  const { language, refreshSession, refreshCredits } = useApp();
   const t = creditsContent[language];
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -94,7 +97,7 @@ function CreditWallet({ userId, returnId, cancelled }: { userId: number; returnI
           <div className="credits-available">
             <dt>{t.available}</dt>
             <dd>{current ? number(current.balance.available) : "—"} <span>{t.unit}</span></dd>
-            {!user?.isDemo && <dd className="credits-topup">
+            {billingEnabled && <dd className="credits-topup">
               <CreditPurchase userId={userId} returnId={returnId} cancelled={cancelled} onFulfilled={refreshAfterPurchase} />
             </dd>}
           </div>

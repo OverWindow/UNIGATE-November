@@ -22,7 +22,7 @@ CLIENT = "fixture.apps.googleusercontent.com"
 EMAIL = "learner@example.invalid"
 
 
-@override_settings(GOOGLE_CLIENT_ID=CLIENT, SESSION_ENGINE="django.contrib.sessions.backends.signed_cookies")
+@override_settings(DJANGO_ENV="production", GOOGLE_CLIENT_ID=CLIENT, SESSION_ENGINE="django.contrib.sessions.backends.signed_cookies")
 class GoogleStartUserAgentTests(AuthClientMixin, SimpleTestCase):
     browser = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
                "(KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36")
@@ -52,7 +52,7 @@ class GoogleStartUserAgentTests(AuthClientMixin, SimpleTestCase):
         record_attempt.assert_called_once()
 
 
-@override_settings(GOOGLE_CLIENT_ID=CLIENT, PASSWORD_HASHERS=FAST_HASHERS)
+@override_settings(DJANGO_ENV="production", GOOGLE_CLIENT_ID=CLIENT, PASSWORD_HASHERS=FAST_HASHERS)
 class GoogleLoginTests(AuthClientMixin, TestCase):
     @classmethod
     def setUpClass(cls):

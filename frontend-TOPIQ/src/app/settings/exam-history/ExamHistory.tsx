@@ -44,7 +44,7 @@ export default function ExamHistory({ format = "all", exams }: HistoryProps) {
 }
 
 function MemberHistory({ format = "all", exams }: HistoryProps) {
-  const { language, refreshSession } = useApp();
+  const { language, refreshSession, isTestEnvironment } = useApp();
   const t = pbtContent[language];
   const router = useRouter();
   const read = useMemo(createExamReader, []);
@@ -116,7 +116,7 @@ function MemberHistory({ format = "all", exams }: HistoryProps) {
           </div>
           <div className="flex flex-wrap items-center gap-x-4">
             {submitted && attempt.score !== null && <span className="text-sm">{t.score} {attempt.score} / {attempt.maxScore}</span>}
-            {(submitted || accessibleIds) && (!submitted && !locked && attempt.mode === "timed"
+            {(submitted || accessibleIds) && !(locked && isTestEnvironment) && (!submitted && !locked && attempt.mode === "timed"
               ? <button type="button" className="text-link" disabled={submitting !== null} onClick={() => void endAndReview(attempt)}>
                 {submitting === attempt.id ? t.submitting : t.endAndReview}<ArrowRight size={14} aria-hidden="true" />
               </button>
