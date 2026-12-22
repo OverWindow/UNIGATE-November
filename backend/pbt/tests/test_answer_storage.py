@@ -57,13 +57,16 @@ class AnswerStorageTests(BankFixtures, TransactionTestCase):
                                          content_type="application/json").status_code, 200)
         saved = attempt.items.get(position=1)
         self.assertNotEqual(saved.snapshot["_itemVersion"], current["version"])
+        scale_id = uuid4()
         ItemStats.objects.create(item_id=saved.source_item_id, item_version="previous",
-                                 correct_rate=75, response_count=4, stats_as_of=timezone.now())
+                                 correct_rate=75, response_count=4, stats_as_of=timezone.now(),
+                                 irt_model="1PL", irt_difficulty=0.5, irt_scale_id=scale_id)
         self.client.post(path + "submit/")
         with CaptureQueriesContext(connection) as queries:
             reviewed = self.client.get(path + "result/").json()["items"]
         self.assertEqual(sum('FROM "item_stats"' in row["sql"] for row in queries), 1)
         self.assertEqual(reviewed[0]["stats"]["correctRate"], 75)
+        self.assertNotIn("irtScaleId", reviewed[0]["stats"])
         self.assertIsNone(reviewed[1]["stats"])
         self.reading.items.filter(position=1).update(correct_answer=3)
         revised = self.client.get(path + "result/").json()["items"][0]
@@ -74,7 +77,7 @@ class AnswerStorageTests(BankFixtures, TransactionTestCase):
         self.user.save(update_fields=["is_staff"])
         self.user.user_permissions.add(Permission.objects.get(codename="view_itemstats"))
         report = self.client.get(reverse("admin:item_stats_itemstats_changelist"), {"exam": self.exam.pk})
-        self.assertEqual(report.context["rows"][0]["stats"], revised["stats"])
+        self.assertEqual(report.context["rows"][0]["stats"], {**revised["stats"], "irtScaleId": str(scale_id)})
 
         replacement = uuid4()
         self.reading.items.filter(position=1).update(item_id=replacement)

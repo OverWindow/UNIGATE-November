@@ -314,10 +314,11 @@ class AdminItemStatsTests(TestCase):
         ]
         cls.cutoff = datetime(2026, 12, 3, 2, tzinfo=ZoneInfo("Asia/Seoul"))
         cls.fit_time = cls.cutoff - timedelta(days=1)
+        cls.scale_id = uuid4()
         fit = {"irt_model": "1PL", "irt_response_count": 12, "irt_calibrated_at": cls.fit_time}
         # The sixth bank item has never had a statistics row.
         for question, fields in zip(cls.questions, [
-            {"irt_difficulty": 0, "correct_rate": 50, "response_count": 30, **fit},
+            {"irt_difficulty": 0, "irt_scale_id": cls.scale_id, "correct_rate": 50, "response_count": 30, **fit},
             {"correct_rate": 0, "response_count": 3},
             {"response_count": 0},
             {"item_version": "previous", "irt_difficulty": 5.25, **fit},
@@ -469,6 +470,8 @@ class AdminItemStatsTests(TestCase):
         self.assertEqual(load_set.call_count, 5)
         context = page.context
         self.assertEqual(context["exam_count"], 5)
+        self.assertNotContains(page, "척도 ID")
+        self.assertNotContains(page, str(self.scale_id))
         text = " ".join(strip_tags(page.content.decode()).split())
         self.assertNotRegex(text, r"(?:응답이 있는 시험지|IRT 난이도가 있는 시험지)\s*\d+개")
         overview = context["overview"]
@@ -513,6 +516,7 @@ class AdminItemStatsTests(TestCase):
             (5, "추정값 있음"), (6, "미집계"),
         ])
         self.assertEqual(rows[0]["stats"]["irtDifficulty"], 0)
+        self.assertEqual(rows[0]["stats"]["irtScaleId"], str(self.scale_id))
         self.assertEqual(rows[0]["stats"]["irtResponseCount"], 12)
         self.assertEqual(rows[0]["stats"]["responseCount"], 30)
         self.assertEqual(rows[0]["calibrated_at"], self.fit_time)
@@ -522,6 +526,11 @@ class AdminItemStatsTests(TestCase):
         self.assertIsNone(rows[5]["stats"])
         self.assertIsNone(rows[4]["live_as_of"])
         self.assertContains(page, "<td>0.00</td>", html=True)
+        self.assertContains(page, "척도 ID가 같은 문항끼리만")
+        self.assertContains(page, f"<summary><code>{str(self.scale_id)[:8]}…</code></summary>", html=True)
+        self.assertContains(page, f"<code>{self.scale_id}</code>", html=True)
+        self.assertContains(page, '<td class="irt-scale">이전 값 · 척도 미상</td>', count=2, html=True)
+        self.assertContains(page, '<td class="irt-scale">—</td>', count=3, html=True)
         self.assertContains(page, "<td>0%</td>", html=True)
         self.assertContains(page, "2026-12-03 02:00")
         self.assertContains(page, "2026-12-02 02:00")

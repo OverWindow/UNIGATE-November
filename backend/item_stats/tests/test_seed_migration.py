@@ -15,12 +15,13 @@ from pbt.tests.test_core import BankFixtures
 
 BEFORE = [("item_stats", "0001_initial")]
 AFTER = [("item_stats", "0002_seed_legacy_irt")]
+WITH_SCALE = [("item_stats", "0003_itemstats_irt_scale_id")]
 
 
 class EmptyBankMigrationTests(TransactionTestCase):
     def test_install_without_hub_data(self):
         MigrationExecutor(connection).migrate(BEFORE)
-        MigrationExecutor(connection).migrate(AFTER)
+        MigrationExecutor(connection).migrate(WITH_SCALE)
         self.assertFalse(ItemStats.objects.exists())
 
 
@@ -34,22 +35,23 @@ class LegacyIrtMigrationTests(BankFixtures, TransactionTestCase):
         # Simulate a Hub edit after freezing the seed, including a stale stats row claiming the old hash.
         self.reading.items.filter(pk=revised).update(correct_answer=1)
 
-        MigrationExecutor(connection).migrate(BEFORE)
+        apps = MigrationExecutor(connection).migrate(BEFORE).apps
+        legacy = apps.get_model("item_stats", "ItemStats").objects
         try:
             now = timezone.now()
-            ItemStats.objects.create(pk=live, item_version=versions[live], stats_as_of=now,
-                                     response_count=8, correct_rate=Decimal("75.00"))
-            ItemStats.objects.create(pk=fitted, item_version=versions[fitted], stats_as_of=now,
-                                     irt_model="1PL", irt_difficulty=2, irt_response_count=20, irt_calibrated_at=now)
-            ItemStats.objects.create(pk=partial, item_version=versions[partial], stats_as_of=now, irt_guessing=0.2)
-            ItemStats.objects.create(pk=stale, item_version="0" * 64, stats_as_of=now)
-            ItemStats.objects.create(pk=revised, item_version=versions[revised], stats_as_of=now)
-            preserved = ItemStats.objects.exclude(pk=live).order_by("pk").values()
+            legacy.create(pk=live, item_version=versions[live], stats_as_of=now,
+                          response_count=8, correct_rate=Decimal("75.00"))
+            legacy.create(pk=fitted, item_version=versions[fitted], stats_as_of=now,
+                          irt_model="1PL", irt_difficulty=2, irt_response_count=20, irt_calibrated_at=now)
+            legacy.create(pk=partial, item_version=versions[partial], stats_as_of=now, irt_guessing=0.2)
+            legacy.create(pk=stale, item_version="0" * 64, stats_as_of=now)
+            legacy.create(pk=revised, item_version=versions[revised], stats_as_of=now)
+            preserved = legacy.exclude(pk=live).order_by("pk").values()
             before = list(preserved)
 
             with patch.object(migration, "SET_ID", str(self.reading.pk)), patch.object(migration, "SEEDS", seeds):
                 MigrationExecutor(connection).migrate(AFTER)
-                rows = ItemStats.objects.in_bulk([new, live])
+                rows = legacy.in_bulk([new, live])
                 for pk in (new, live):
                     self.assertEqual((rows[pk].irt_model, rows[pk].irt_difficulty, rows[pk].irt_response_count),
                                      ("1PL", -0.5, 16))
@@ -60,16 +62,20 @@ class LegacyIrtMigrationTests(BankFixtures, TransactionTestCase):
                                  (0, None, datetime(1970, 1, 1, tzinfo=dt_timezone.utc)))
                 self.assertEqual(list(preserved.exclude(pk=new)), before)
 
-                saved = list(ItemStats.objects.order_by("pk").values())
+                saved = list(legacy.order_by("pk").values())
                 # Replay the operation without changing the rows it published.
                 MigrationExecutor(connection).migrate(BEFORE, fake=True)
                 MigrationExecutor(connection).migrate(AFTER)
-                self.assertEqual(list(ItemStats.objects.order_by("pk").values()), saved)
+                self.assertEqual(list(legacy.order_by("pk").values()), saved)
+
+                MigrationExecutor(connection).migrate(WITH_SCALE)
+                self.assertFalse(ItemStats.objects.filter(irt_scale_id__isnull=False).exists())
+                self.assertEqual(list(legacy.order_by("pk").values()), saved)
 
                 # A subsequent live fit can produce the same numeric estimate.
                 ItemStats.objects.filter(pk=new).update(irt_calibrated_at=now)
                 MigrationExecutor(connection).migrate(BEFORE)
-                rows = ItemStats.objects.in_bulk([new, live])
+                rows = legacy.in_bulk([new, live])
                 self.assertEqual((rows[new].irt_difficulty, rows[new].irt_calibrated_at), (-0.5, now))
                 self.assertEqual((rows[live].irt_model, rows[live].irt_difficulty, rows[live].irt_response_count,
                                   rows[live].irt_calibrated_at), (None, None, None, None))
@@ -77,4 +83,4 @@ class LegacyIrtMigrationTests(BankFixtures, TransactionTestCase):
                                  (8, Decimal("75.00"), now))
                 self.assertEqual(list(preserved.exclude(pk=new)), before)
         finally:
-            MigrationExecutor(connection).migrate(AFTER)
+            MigrationExecutor(connection).migrate(WITH_SCALE)

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import timedelta, timezone as dt_timezone
 from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
@@ -22,6 +22,70 @@ class BatchTests(BankFixtures, TransactionTestCase):
                       mode="practice", status="submitted", started_at=finalized - timedelta(seconds=1),
                       submitted_at=finalized, finalized_at=finalized, title=exam.title)
         return Attempt.objects.create(**{**fields, **overrides})
+
+    def answer_pair(self, exam, first, second, *, times=10):
+        for n in range(times):
+            attempt = self.make_attempt(exam, timezone.now())
+            for index, question in enumerate((first, second)):
+                correct = n % 2 == index
+                AttemptItem.objects.create(attempt=attempt, **{**question, "position": index + 1},
+                                           selected_option=2 if correct else 1, is_correct=correct)
+
+    def test_cross_round_responses_in_each_format_and_section(self):
+        pairs = []
+        for exam_format in ("pbt", "ibt"):
+            for section in ("reading", "listening"):
+                exam, _ = Exam.objects.get_or_create(
+                    exam_format=exam_format, section=section, display_order=1,
+                    defaults={"source_set_id": lambda: self.make_set(section, exam_format).pk, "title": "First"},
+                )
+                other = self.make_set(section, exam_format)
+                Exam.objects.create(source_set_id=other.pk, exam_format=exam_format, section=section,
+                                    display_order=2, title="Second")
+                first = load_set(exam.source_set_id, section, exam_format)[0]
+                second = load_set(other.pk, section, exam_format)[0]
+                self.answer_pair(exam, first, second)
+                pairs.append((first["source_item_id"], second["source_item_id"]))
+
+        summary = rebuild_item_stats(timezone.now())
+        self.assertEqual((summary["items"], summary["responses"], summary["calibrated"]), (320, 80, 8))
+        rows = ItemStats.objects.in_bulk()
+        scales = set()
+        for a, b in pairs:
+            self.assertIsNotNone(rows[a].irt_scale_id)
+            self.assertEqual(rows[a].irt_scale_id, rows[b].irt_scale_id)
+            self.assertEqual((rows[b].response_count, rows[b].irt_response_count, rows[b].correct_rate),
+                             (10, 10, Decimal("50.00")))
+            scales.add(rows[a].irt_scale_id)
+        self.assertEqual(len(scales), 4)
+
+    def test_same_user_separate_attempts_stay_disconnected_until_linked(self):
+        other = self.make_set("reading")
+        exam = Exam.objects.create(source_set_id=other.pk, section="reading", display_order=2, title="Second")
+        a, b = load_set(self.reading.pk, "reading")[:2]
+        c, d = load_set(other.pk, "reading")[:2]
+        ids = [q["source_item_id"] for q in (a, b, c, d)]
+        self.answer_pair(self.exam, a, b)
+        self.answer_pair(exam, c, d)
+        rebuild_item_stats(timezone.now())
+        first = ItemStats.objects.in_bulk(ids)
+        self.assertEqual(len({row.irt_scale_id for row in first.values()}), 2)
+
+        self.answer_pair(self.exam, b, c, times=2)
+        rebuild_item_stats(timezone.now())
+        linked = ItemStats.objects.in_bulk(ids)
+        self.assertEqual(len({row.irt_scale_id for row in linked.values()}), 1)
+        for pk in ids:
+            self.assertIsNotNone(linked[pk].irt_scale_id)
+            self.assertNotEqual(linked[pk].irt_scale_id, first[pk].irt_scale_id)
+        self.assertEqual([linked[pk].irt_response_count for pk in ids], [10, 12, 12, 10])
+
+        # A later calibration is a separate comparison even when no answers changed.
+        rebuild_item_stats(timezone.now())
+        new_ids = set(ItemStats.objects.filter(pk__in=ids).values_list("irt_scale_id", flat=True))
+        self.assertEqual(len(new_ids), 1)
+        self.assertNotIn(None, new_ids)
+        self.assertNotIn(linked[ids[0]].irt_scale_id, new_ids)
 
     def test_demo_answers_remain_excluded_after_the_demo_ends(self):
         demo = get_user_model().objects.create_user(username="demo")
@@ -66,12 +130,17 @@ class BatchTests(BankFixtures, TransactionTestCase):
         self.assertEqual([(rows[k].correct_rate, rows[k].response_count) for k in ids],
                          [(Decimal("61.54"), 13), (Decimal("38.46"), 13), (Decimal("0"), 13), (None, 0)])
         calibrated_at = rows[ids[0]].irt_calibrated_at
+        scale_id = rows[ids[0]].irt_scale_id
+        self.assertIsNotNone(scale_id)
+        self.assertEqual(rows[ids[1]].irt_scale_id, scale_id)
+        self.assertIsNone(rows[ids[2]].irt_scale_id)
         self.assertIsNotNone(calibrated_at)
         self.assertEqual(rows[ids[0]].irt_response_count, 13)
         self.assertIsNone(rows[ids[0]].irt_discrimination)
         self.assertIsNone(rows[ids[0]].irt_guessing)
-        self.assertEqual(rebuild_item_stats(cutoff), summary)
-        self.assertEqual(ItemStats.objects.get(pk=ids[0]).irt_calibrated_at, calibrated_at)
+        self.assertEqual(rebuild_item_stats(cutoff.astimezone(dt_timezone(timedelta(hours=9)))), summary)
+        retried = ItemStats.objects.get(pk=ids[0])
+        self.assertEqual((retried.irt_calibrated_at, retried.irt_scale_id), (calibrated_at, scale_id))
         with self.assertRaisesRegex(ValueError, "newer cutoff"):
             rebuild_item_stats(cutoff - timedelta(microseconds=1))
         self.reading.items.filter(pk=ids[0]).update(correct_answer=2, updated_at=timezone.now())
@@ -82,6 +151,7 @@ class BatchTests(BankFixtures, TransactionTestCase):
         self.assertEqual((row.irt_model, row.irt_difficulty, row.irt_response_count, row.irt_calibrated_at),
                          ("1PL", rows[ids[0]].irt_difficulty, 13, calibrated_at))
         self.assertEqual((row.response_count, row.correct_rate), (14, Decimal("64.29")))
+        self.assertEqual(row.irt_scale_id, scale_id)
 
     def test_legacy_answers_count_by_id_without_modifying_snapshots(self):
         listening = load_set(self.listening.pk, "listening")[0]

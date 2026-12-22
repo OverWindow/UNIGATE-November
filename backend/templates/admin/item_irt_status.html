@@ -42,6 +42,7 @@
     .irt-state-calibrated::before { background: #16a34a; }
     .irt-state-extreme::before { background: #f97316; }
     .irt-state-unestimated::before { background: #eab308; }
+    .irt-scale summary { cursor: pointer; color: var(--irt-accent); text-decoration: underline; text-underline-offset: 3px; }
     .irt-table thead { background: var(--color-base-50); }
     .dark .irt-table thead { background: var(--color-base-800); }
     .irt-table caption { text-align: left; padding-bottom: .5rem; font-weight: 600; }
@@ -83,12 +84,13 @@
         {% endfor %}
       </nav>
       {% if rows %}
+        <p>척도 ID가 같은 문항끼리만 난이도(b)를 비교하세요. 값이 클수록 더 어렵습니다. 축약된 ID를 누르면 전체 ID를 볼 수 있습니다.</p>
         <div class="irt-table-scroll" role="region" tabindex="0" aria-labelledby="irt-caption">
           <table class="irt-table irt-detail">
             <caption id="irt-caption">문항별 통계 · 한국 시간</caption>
             <thead>
               <tr>
-                <th scope="col">문항</th><th scope="col">IRT 상태</th><th scope="col">난이도 (b)</th>
+                <th scope="col">문항</th><th scope="col">IRT 상태</th><th scope="col">난이도 (b)</th><th scope="col">척도 ID</th>
                 <th scope="col">추정에 사용한 응답 수</th><th scope="col">완료 응답 수</th><th scope="col">정답률</th>
                 <th scope="col">응답 집계 기준 시각</th><th scope="col">마지막 추정 성공 시각</th>
               </tr>
@@ -100,6 +102,15 @@
                     <th scope="row">{{ row.position }}번</th>
                     <td class="irt-state irt-state-{{ row.status_class }}">{{ row.status_label }}{% if row.reason %} ({{ row.reason }}){% endif %}</td>
                     <td>{% if row.stats.irtDifficulty != None %}{{ row.stats.irtDifficulty|floatformat:2 }}{% else %}—{% endif %}</td>
+                    <td class="irt-scale">
+                      {% if row.status != "calibrated" %}—
+                      {% elif row.stats.irtScaleId %}
+                        <details>
+                          <summary><code>{{ row.stats.irtScaleId|slice:":8" }}…</code></summary>
+                          <code>{{ row.stats.irtScaleId }}</code>
+                        </details>
+                      {% else %}이전 값 · 척도 미상{% endif %}
+                    </td>
                     <td>{% if row.stats.irtResponseCount != None %}{{ row.stats.irtResponseCount }}{% else %}—{% endif %}</td>
                     <td>{% if row.live_as_of %}{{ row.stats.responseCount }}{% else %}—{% endif %}</td>
                     <td>{% if row.stats and not row.live_as_of %}집계 전{% elif row.stats.correctRate != None %}{{ row.stats.correctRate|floatformat:-2 }}%{% else %}—{% endif %}</td>
@@ -111,7 +122,6 @@
             </tbody>
           </table>
         </div>
-        <p>난이도(b)가 클수록 더 어려운 문항입니다. 같은 시험지에서 응답으로 연결된 문항끼리 비교하세요.</p>
       {% else %}
         <p>선택한 상태에 해당하는 문항이 없습니다.</p>
       {% endif %}

@@ -14,6 +14,7 @@ class ItemStats(models.Model):
     irt_guessing = models.FloatField(null=True)
     irt_response_count = models.PositiveIntegerField(null=True)
     irt_calibrated_at = models.DateTimeField(null=True)
+    irt_scale_id = models.UUIDField(null=True)
 
     class Meta:
         db_table = "item_stats"

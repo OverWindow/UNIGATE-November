@@ -89,7 +89,7 @@ def _exam_reports(exams, *, include_rows=False):
             items.append((question["position"], item_id))
         forms.append((exam, items))
 
-    stats_by_item = exam_stats_for_items(item_ids)
+    stats_by_item = exam_stats_for_items(item_ids, include_scale=include_rows)
     for exam, items in forms:
         rows = _item_rows(items or (), stats_by_item)
         has_live_stats = any(row["live_as_of"] for row in rows)
