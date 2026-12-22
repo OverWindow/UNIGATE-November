@@ -822,7 +822,7 @@ python3.13 -m venv .venv
 Windows PowerShell에서는 `py -3.13 -m venv .venv`로 환경을 만들고 위 `.venv/bin/python`을 `.\.venv\Scripts\python.exe`로 바꿉니다.
 `http://localhost:8000`으로 실행됩니다. 브라우저와 백엔드 주소에 `localhost`와 `127.0.0.1`을 섞지 마세요.
 
-`DJANGO_ENV`는 기본 `development`이며 `.env.development`만 읽습니다. 운영은 프로세스에 `DJANGO_ENV=production`을 지정하고 `.env.production` 또는 플랫폼 환경변수를 사용합니다.
+`DJANGO_ENV`는 기본 `development`이며 `.env.development`만 읽습니다. 프로세스에서 `DJANGO_ENV=test`를 지정하면 [테스트 환경](#테스트-db에-운영-백업-복원)의 `.env.test`를, `DJANGO_ENV=production`을 지정하면 `.env.production`을 선택합니다.
 프로세스 환경변수가 파일보다 우선하며, 일반 `.env`는 읽지 않습니다. Docker에서는 환경 파일을 복사하지 않고 런타임 환경변수만 사용합니다.
 
 ## 신청과 데이터
@@ -1078,6 +1078,38 @@ Docker 실행 환경이나 운영 도메인에서 확인하지 못한 항목은 
 ```
 
 백업 URI·덤프 시각·복구 소요 시간과 집계 결과를 기록하고, 백업 시점에 예상한 규모·마이그레이션 이력과 비교합니다. 점검 후 격리 DB를 폐기합니다. 이 명령은 새 검증 DB에 스키마와 데이터를 작성하며 테스트 계정이 복구 객체를 소유합니다. 실제 서비스 전환에는 운영 역할·소유권·권한을 별도로 준비하고 애플리케이션 접근을 검증해야 합니다. [PostgreSQL 복구 옵션](https://www.postgresql.org/docs/16/app-pgrestore.html)
+
+### 테스트 DB에 운영 백업 복원
+
+`backend/deploy/restore_test_db.py`로 위의 `backup-db.sh`가 만든 전체 백업을 **새 빈 PostgreSQL 테스트 DB**에 수동 복원합니다.
+회원, 인증 정보, 설문, 답안, 결제 이력을 포함한 모든 기록을 가명 처리 없이 복제합니다. 객체 소유권, 권한, 테이블스페이스 배치는 복제하지 않습니다.
+운영 DB에 직접 접속하거나 예약 작업을 등록하지 않습니다.
+
+1. 테스트 DB를 만들고 **Django를 처음 기동하기 전**에 복원합니다. `deploy/start.sh`가 먼저 실행되면 자동 마이그레이션으로 테이블이 생겨 복원이 중단됩니다.
+   원본과 호환되는 PostgreSQL 버전, 확장, 복원 후 용량을 확인합니다. 복원 PC에는 기존 백엔드 Python 환경과 백업 생성 버전 이상의 `pg_restore`, `psql`이 PATH에 필요합니다.
+2. S3에서 신뢰할 수 있는 전체 `.dump` 한 개를 저장소 밖의 접근 제한된 암호화 저장소로 다운로드합니다. 스크립트는 로컬 파일만 받습니다.
+3. `backend/`에서 `.env.test`가 없을 때만 `.env.test.example`을 복사합니다. `DJANGO_ENV=test`를 유지하고 테스트 DB 전용 `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_SSLMODE`를 입력합니다.
+   복원 도구는 이 파일만 읽고 셸의 DB 설정을 무시합니다. 실행 PC에서 연결 가능한 단일 TCP 호스트와 포트, TLS(`require`, `verify-ca`, `verify-full`)가 필요합니다.
+   Railway 외부에서 복원한다면 테스트 DB의 외부 접속 주소를 쓰고, 작업 후 임시 외부 접근을 해제합니다.
+4. **Windows PowerShell의 `backend/`에서** 아래 예시 경로를 실제 파일 위치로 바꿔 실행합니다. 두 번째 명령만 DB에 씁니다.
+
+```powershell
+.\.venv\Scripts\python.exe deploy\restore_test_db.py "D:\Backups\database.dump"
+.\.venv\Scripts\python.exe deploy\restore_test_db.py "D:\Backups\database.dump" --restore
+```
+
+첫 명령은 백업 목차에서 회원·마이그레이션·응시·문제 테이블 및 데이터 항목을 찾고 대상 DB가 비어 있는지 검사합니다.
+목차 검사는 전체 데이터의 무결성을 보증하지 않습니다. `--restore`도 같은 검사를 다시 수행하고 전체 백업을 한 트랜잭션으로 복원합니다.
+기존 테이블을 삭제하거나 덮어쓰지 않습니다. 다시 복원할 때도 빈 DB를 지정합니다.
+
+복원 후 백업 시점의 마이그레이션 이력과 주요 테이블 건수를 대조하고 임시 덤프를 안전하게 정리합니다.
+컨테이너에는 파일 대신 `DJANGO_ENV=test`와 테스트 전용 런타임 변수를 직접 등록합니다.
+앱에는 내부 DB 주소, 별도 `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, HTTPS 테스트 주소인 `TOPIQ_PUBLIC_URL`이 필요합니다.
+테스트 모드는 디버그를 끄고 보안 쿠키를 사용합니다. 로컬에서 Django를 테스트 모드로 실행할 때는 해당 PowerShell 세션에서 `$env:DJANGO_ENV = "test"`를 먼저 지정합니다.
+
+기존 비밀번호와 개인 기록이 남습니다. 프론트엔드와 API·관리자 직접 접속 경로 모두 접근을 제한한 뒤 앱을 연결하세요.
+운영 결제·메일·AI·분석 키와 예약 작업은 비워 두거나 끄고 프론트엔드의 운영 분석 태그도 별도로 확인하세요.
+앱 기동 후 마이그레이션이나 시험 만료 처리, 월별 크레딧 지급으로 복원본이 바뀔 수 있습니다.
 
 ## 배포 전 검증 기록 (2026-11-02)
 

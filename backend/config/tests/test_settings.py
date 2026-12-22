@@ -83,6 +83,27 @@ class EnvironmentSettingsTests(unittest.TestCase):
         self.assertEqual(settings["ALLOWED_HOSTS"], ["example.com", "www.example.com"])
         self.assertEqual(settings["DATABASES"]["default"]["NAME"], "synthetic")
 
+    def test_test_environment_loads_only_its_file_with_process_precedence(self):
+        settings, selected = self.read_settings({"DJANGO_ENV": "test"}, {
+            ".env.test": "DJANGO_SECRET_KEY=synthetic\nDJANGO_ALLOWED_HOSTS=api.example.test\n"
+                         "TOPIQ_PUBLIC_URL=https://app.example.test/\nDB_NAME=ignored\nDB_SSLMODE=require",
+        })
+        self.assertEqual(selected, [".env.test"])
+        self.assertFalse(settings["DEBUG"])
+        self.assertTrue(settings["SESSION_COOKIE_SECURE"])
+        self.assertTrue(settings["CSRF_COOKIE_SECURE"])
+        self.assertEqual(settings["ALLOWED_HOSTS"], ["api.example.test"])
+        self.assertEqual(settings["TOPIQ_PUBLIC_URL"], "https://app.example.test")
+        self.assertEqual(settings["DATABASES"]["default"]["NAME"], "synthetic")
+        self.assertEqual(settings["DATABASES"]["default"]["OPTIONS"]["sslmode"], "require")
+
+    def test_test_environment_requires_explicit_https_origin(self):
+        environment = {"DJANGO_ENV": "test", "DJANGO_SECRET_KEY": "synthetic",
+                       "DJANGO_ALLOWED_HOSTS": "api.example.test"}
+        for override in ({}, {"TOPIQ_PUBLIC_URL": ""}, {"TOPIQ_PUBLIC_URL": "http://app.example.test"}):
+            with self.subTest(override=override), self.assertRaisesRegex(ImproperlyConfigured, "TOPIQ_PUBLIC_URL"):
+                self.read_settings(environment | override)
+
     def test_process_values_override_file(self):
         settings, _ = self.read_settings({
             "DJANGO_SECRET_KEY": "process-test-key", "DJANGO_ALLOWED_HOSTS": "process.example.com",

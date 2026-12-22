@@ -9,8 +9,8 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 DJANGO_ENV = os.environ.setdefault("DJANGO_ENV", "development")
-if DJANGO_ENV not in {"development", "production"}:
-    raise ImproperlyConfigured("DJANGO_ENV must be development or production.")
+if DJANGO_ENV not in {"development", "test", "production"}:
+    raise ImproperlyConfigured("DJANGO_ENV must be development, test or production.")
 
 # Select one file; process variables win. / 환경 파일 하나만 읽고 프로세스 설정을 우선합니다.
 load_dotenv(
@@ -38,13 +38,15 @@ STRIPE_PLAN_PRICE_IDS = {
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
 BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", "").strip()
 BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME", "TOPIQ").strip() or "TOPIQ"
-TOPIQ_PUBLIC_URL = os.environ.get(
-    "TOPIQ_PUBLIC_URL", "http://localhost:3001" if DEBUG else "https://topiq.unigate.kr"
-).rstrip("/")
+TOPIQ_PUBLIC_URL = os.environ.get("TOPIQ_PUBLIC_URL", {
+    "development": "http://localhost:3001",
+    "test": "",
+    "production": "https://topiq.unigate.kr",
+}[DJANGO_ENV]).rstrip("/")
 topiq_url = urlsplit(TOPIQ_PUBLIC_URL)
 if (topiq_url.scheme not in ({"http", "https"} if DEBUG else {"https"}) or not topiq_url.netloc
         or topiq_url.username or topiq_url.password or topiq_url.path or topiq_url.query or topiq_url.fragment):
-    raise ImproperlyConfigured("TOPIQ_PUBLIC_URL must be a trusted origin (HTTPS in production).")
+    raise ImproperlyConfigured("TOPIQ_PUBLIC_URL must be a trusted origin (HTTPS in test and production).")
 
 CLOUDFRONT_BASE_URL = os.environ.get("CLOUDFRONT_BASE_URL", "").strip()
 if CLOUDFRONT_BASE_URL:
@@ -67,7 +69,7 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 if not DEBUG and (not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS):
-    raise ImproperlyConfigured("Set explicit DJANGO_ALLOWED_HOSTS in production.")
+    raise ImproperlyConfigured("Set explicit DJANGO_ALLOWED_HOSTS in test and production.")
 
 INSTALLED_APPS = [
     "unfold",
