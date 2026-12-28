@@ -1,3 +1,4 @@
+import hashlib
 import json
 import uuid
 from unittest.mock import patch
@@ -87,11 +88,11 @@ class DictionaryLookupTests(TestCase):
         params = {"start": "8", "end": "12", "surface": "먹었어요",
                   "candidates": json.dumps([["먹다", 5]]), "version": example_version(SENTENCE), "lang": "en"}
         factory = RequestFactory()
-        with patch("vocabulary.example_views.source_example", return_value=SENTENCE):
+        with patch("vocabulary.example_views.source_examples", return_value=[SENTENCE]):
             result = example_meaning(factory.get("/", params), 100)
             self.assertEqual(result.status_code, 200)
             self.assertEqual(json.loads(result.content)["entries"][0]["senses"][0]["translation"], "eat-en")
-            self.assertEqual(result["Cache-Control"], "no-store")
+            self.assertEqual(result["Cache-Control"], "private, no-store")
             self.assertFalse(result.cookies)
             for change, status in (({"surface": "다른단어"}, 400), ({"version": "0" * 64}, 409)):
                 with patch("vocabulary.example_views.lookup_meaning") as lookup:
@@ -111,7 +112,7 @@ class ExampleSelectionTests(SimpleTestCase):
     def test_selection_validation_and_unicode_positions(self):
         self.assertEqual(parse_selection(self.params()), (8, 12, [("먹다", 5)]))
         text = "😀 친구가 사과를 먹었어요."
-        validate_example(text, example_version(text), 10, 14, "먹었어요")
+        validate_example([text], example_version(text), 10, 14, "먹었어요")
 
     def test_malformed_candidates_are_rejected(self):
         for value in [None, {}, [], [["먹다", True]], [["먹다", 99]], [["먹다", 5]] * 4,
@@ -130,7 +131,7 @@ class ExampleSelectionTests(SimpleTestCase):
             parse_selection(params)
         for start, end, surface in [(8, 10, "먹었"), (7, 12, " 먹었어요"), (8, 12, "다른단어")]:
             with self.assertRaises(ExampleLookupError):
-                validate_example(SENTENCE, example_version(SENTENCE), start, end, surface)
+                validate_example([SENTENCE], example_version(SENTENCE), start, end, surface)
 
 
 class ExampleAPITests(TransactionTestCase):
@@ -174,8 +175,47 @@ class ExampleAPITests(TransactionTestCase):
             self.assertEqual(meaning.json()["surface"], "먹었어요")
             self.assertEqual(meaning.json()["entries"][0]["senses"][0]["translation"], "eat-en")
         self.assertTrue(all(query["sql"].lstrip().upper().startswith("SELECT") for query in queries))
-        self.assertEqual(meaning["Cache-Control"], "no-store")
+        self.assertEqual(meaning["Cache-Control"], "private, no-store")
         self.assertFalse(meaning.cookies)
+
+    def test_each_example_uses_its_own_version_and_selection_offsets(self):
+        sentences = [SENTENCE, "밥을 먹었어요.", "😀 같이 점심을 먹었어요."]
+        word = Vocabulary.objects.filter(pk=self.word.pk)
+        word.update(example_details={"additional_examples": [{"korean": text} for text in sentences[1:]]})
+        for text in sentences:
+            with self.subTest(text=text):
+                start = text.index("먹었어요")
+                result = self.meaning(start=start, end=start + 4, version=example_version(text), lang="ja")
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.json()["entries"][0]["senses"][0]["translation"], "eat-ja")
+        with patch("vocabulary.example_views.lookup_meaning") as lookup:
+            self.assertEqual(self.meaning(version=example_version(sentences[1])).status_code, 400)
+            self.assertEqual(self.meaning(version=example_version("다른 단어의 예문.")).status_code, 409)
+            word.update(example_details=None)
+            self.assertEqual(self.meaning(version=example_version(sentences[2])).status_code, 409)
+            lookup.assert_not_called()
+
+    def test_source_edits_hide_stale_examples_from_both_study_and_lookup(self):
+        source = ["먹다", "동사", "eat", "", "", "", "", SENTENCE, "My friend ate an apple.", 3]
+        source_hash = hashlib.md5(json.dumps(source, ensure_ascii=False).encode(), usedforsecurity=False).hexdigest()
+        extra = "친구가 수박을 먹었어요."
+        word = Vocabulary.objects.filter(pk=self.word.pk)
+        word.update(example_details={
+            "source_hash": source_hash, "primary_japanese": "ja", "additional_examples": [{"korean": extra}],
+        })
+        path = f"/api/vocabulary/sets/{self.group.pk}/"
+        current = self.client.get(path).json()["words"][0]
+        self.assertNotIn(source_hash, json.dumps(current))
+        self.assertEqual([example["korean"] for example in current["examples"]], [SENTENCE, extra])
+        self.assertEqual(self.meaning(version=example_version(extra)).status_code, 200)
+        word.update(japanese="食べる")
+        examples = self.client.get(path).json()["words"][0]["examples"]
+        self.assertEqual([example["korean"] for example in examples], [SENTENCE])
+        self.assertEqual(examples[0]["translations"]["ja"], "")
+        self.assertEqual(self.meaning().status_code, 200)
+        with patch("vocabulary.example_views.lookup_meaning") as lookup:
+            self.assertEqual(self.meaning(version=example_version(extra)).status_code, 409)
+            lookup.assert_not_called()
 
     def test_membership_level_and_missing_ids_are_checked(self):
         self.assertEqual(self.meaning(word_id=999).status_code, 404)

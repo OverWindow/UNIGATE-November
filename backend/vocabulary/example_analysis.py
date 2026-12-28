@@ -43,11 +43,12 @@ def parse_selection(params):
     return int(params["start"]), int(params["end"]), validated
 
 
-def validate_example(text, version, start, end, surface):
+def validate_example(texts, version, start, end, surface):
+    text = next((sentence for sentence in texts if example_version(sentence) == version), None)
+    if text is None:
+        raise ExampleLookupError("example_changed", 409)
     if len(text) > MAX_EXAMPLE_LENGTH:
         raise ExampleLookupError("example_unavailable")
-    if example_version(text) != version:
-        raise ExampleLookupError("example_changed", 409)
     if not any(match.start() == start and match.end() == end and match.group() == surface
                for match in re.finditer(r"\w+", text)):
         raise ExampleLookupError("invalid_parameters", 400)

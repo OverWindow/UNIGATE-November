@@ -1,4 +1,4 @@
-"""Verify vocabulary transfers against frozen Hub 012/014/015 in the disposable test DB."""
+"""Verify vocabulary transfers against frozen Hub 012/014/015/019 in the disposable test DB."""
 import io
 import json
 
@@ -55,11 +55,13 @@ ALTER TABLE topik_bank.vocabulary ADD CONSTRAINT vocabulary_audio_complete CHECK
 """
 MIGRATION = "0006_vocabulary_audio"
 LANGUAGE_MIGRATION = "0007_vocabulary_languages"
+EXAMPLE_MIGRATION = "0010_vocabulary_examples"
 HUB_LANGUAGE_SCHEMA = """
 ALTER TABLE topik_bank.vocabulary
     ADD COLUMN IF NOT EXISTS chinese_simplified TEXT NOT NULL DEFAULT '',
     ADD COLUMN IF NOT EXISTS indonesian TEXT NOT NULL DEFAULT '';
 """
+HUB_EXAMPLE_SCHEMA = "ALTER TABLE topik_bank.vocabulary ADD COLUMN IF NOT EXISTS example_details JSONB;"
 
 
 class VocabularyMigrationTestCase(TransactionTestCase):
@@ -145,6 +147,7 @@ class VocabularyAudioMigrationTests(VocabularyMigrationTestCase):
         call_command("create_vocabulary_sets", stdout=io.StringIO())
         self.assertEqual(list(VocabularySetItem.objects.values()), memberships)
         self.apply_migration(LANGUAGE_MIGRATION)
+        self.apply_migration(EXAMPLE_MIGRATION)
         for path in ("/api/vocabulary/levels/", "/api/vocabulary/sets/?level=3", f"/api/vocabulary/sets/{group.pk}/"):
             self.assertEqual(self.client.get(path).status_code, 200)
 
@@ -159,11 +162,12 @@ class VocabularyAudioMigrationTests(VocabularyMigrationTestCase):
         group = VocabularySet.objects.create(topik_level=3, set_number=1)
         VocabularySetItem.objects.create(set=group, vocabulary_id=1, position=1)
         self.apply_migration(LANGUAGE_MIGRATION)
+        self.apply_migration(EXAMPLE_MIGRATION)
         before = self.schema(), self.rows(), self.sequence()
         result = self.client.get(f"/api/vocabulary/sets/{group.pk}/")
         self.assertEqual(result.status_code, 200)
         self.assertEqual(set(result.json()["words"][0]), {
-            "id", "position", "korean", "partOfSpeech", "meanings", "exampleKorean", "exampleEnglish", "audioUrl",
+            "id", "position", "korean", "partOfSpeech", "meanings", "exampleKorean", "exampleEnglish", "examples", "audioUrl",
         })
         self.assertEqual((self.schema(), self.rows(), self.sequence()), before)
 
@@ -258,6 +262,7 @@ class VocabularyLanguageMigrationTests(VocabularyMigrationTestCase):
         model = state.apps.get_model("question_bank", "Vocabulary")
         self.assertFalse(model._meta.managed)
         self.assertEqual(len(model._meta.fields), 19)
+        self.apply_migration(EXAMPLE_MIGRATION)
         for name in ("chinese_simplified", "indonesian"):
             self.assertEqual(getattr(Vocabulary.objects.get(pk=1), name), "")
             self.assertEqual(getattr(model.objects.get(pk=1), name), "")
@@ -279,7 +284,7 @@ class VocabularyLanguageMigrationTests(VocabularyMigrationTestCase):
         self.execute("""INSERT INTO topik_bank.vocabulary
             (korean,english,vietnamese,japanese,example_korean,example_english,topik_level)
             VALUES ('추가단어','test','test','test','시험 예문','Test example',3)""")
-        word = Vocabulary.objects.get(pk=2)
+        word = self.word_model.objects.get(pk=2)
         self.assertEqual((word.chinese_simplified, word.indonesian), ("", ""))
         for name in ("chinese_simplified", "indonesian"):
             with self.subTest(name=name), self.assertRaises(IntegrityError), transaction.atomic():
@@ -338,7 +343,7 @@ class VocabularyLanguageMigrationTests(VocabularyMigrationTestCase):
                 self.execute(f"ALTER TABLE topik_bank.vocabulary ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
                 Vocabulary.objects.filter(pk=1).update(**{name: "existing translation"})
                 self.apply_migration()
-                word = Vocabulary.objects.get(pk=1)
+                word = self.word_model.objects.get(pk=1)
                 self.assertEqual(getattr(word, name), "existing translation")
                 other = "indonesian" if name == "chinese_simplified" else "chinese_simplified"
                 self.assertEqual(getattr(word, other), "")
@@ -355,3 +360,61 @@ class VocabularyLanguageMigrationTests(VocabularyMigrationTestCase):
         with self.assertRaises(IrreversibleError), connection.schema_editor() as editor:
             migration.unapply(state, editor)
         self.assertEqual((self.schema(), self.rows(), self.sequence()), before)
+
+
+class VocabularyExampleMigrationTests(VocabularyMigrationTestCase):
+    migration_name = EXAMPLE_MIGRATION
+
+    def test_upgrade_matches_hub_and_preserves_existing_words(self):
+        self.legacy()
+        self.execute(HUB_AUDIO_SCHEMA + HUB_LANGUAGE_SCHEMA)
+        Vocabulary.objects.filter(pk=1).update(chinese_simplified="测试", indonesian="ujian", **self.audio())
+        before, sequence = self.rows(), self.sequence()
+        state = self.apply_migration()
+        self.assertEqual(self.rows(), [before[0] | {"example_details": None}])
+        self.assertEqual(self.sequence(), sequence)
+        self.execute((BASE_SCHEMA + HUB_AUDIO_SCHEMA + HUB_LANGUAGE_SCHEMA + HUB_EXAMPLE_SCHEMA).replace(
+            "topik_bank.vocabulary", "topik_bank.hub_expected"))
+        self.assertEqual(self.schema(), self.schema("topik_bank.hub_expected"))
+        model = state.apps.get_model("question_bank", "Vocabulary")
+        self.assertFalse(model._meta.managed)
+        self.assertEqual(model._meta.get_field("example_details").deconstruct()[1:],
+                         Vocabulary._meta.get_field("example_details").deconstruct()[1:])
+        self.assertIsNone(model.objects.get(pk=1).example_details)
+
+    def test_transferred_examples_survive_earlier_and_repeated_migrations(self):
+        details = {"primary_japanese": "試験の例文", "additional_examples": [{"korean": "추가 예문"}]}
+        for prior in ("", HUB_AUDIO_SCHEMA + HUB_LANGUAGE_SCHEMA):
+            with self.subTest(prior=prior):
+                self.legacy()
+                self.execute(prior + HUB_EXAMPLE_SCHEMA)
+                Vocabulary.objects.filter(pk=1).update(example_details=details)
+                self.apply_migration(MIGRATION)
+                self.apply_migration(LANGUAGE_MIGRATION)
+                before = self.schema(), self.rows(), self.sequence()
+                self.apply_migration()
+                self.apply_migration()
+                self.assertEqual(Vocabulary.objects.get(pk=1).example_details, details)
+                self.assertEqual((self.schema(), self.rows(), self.sequence()), before)
+                self.drop_bank()
+
+    def test_missing_table_is_left_for_hub_initialization(self):
+        self.apply_migration()
+        self.assertEqual(self.execute("SELECT to_regnamespace('topik_bank')"), [(None,)])
+        self.execute("CREATE SCHEMA topik_bank")
+        self.apply_migration()
+        self.assertEqual(self.execute("SELECT to_regclass('topik_bank.vocabulary')"), [(None,)])
+
+    def test_incompatible_example_column_is_rejected_without_changes(self):
+        for definition in ("TEXT", "JSONB DEFAULT '{}'", "JSONB NOT NULL DEFAULT '{}'"):
+            with self.subTest(definition=definition):
+                self.legacy()
+                self.execute(f"ALTER TABLE topik_bank.vocabulary ADD COLUMN example_details {definition}")
+                if "NOT NULL" in definition:
+                    self.execute("ALTER TABLE topik_bank.vocabulary ALTER COLUMN example_details DROP DEFAULT")
+                before = self.schema(), self.rows(), self.sequence()
+                for name in (MIGRATION, EXAMPLE_MIGRATION):
+                    with self.assertRaisesMessage(RuntimeError, "Incompatible vocabulary"):
+                        self.apply_migration(name)
+                self.assertEqual((self.schema(), self.rows(), self.sequence()), before)
+                self.drop_bank()

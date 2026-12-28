@@ -3,9 +3,14 @@ export interface VocabularyLevel { level: number; wordCount: number; setCount: n
 export interface VocabularySet {
   id: string; level: number; number: number; wordCount: number; preview: string[]; quizQuestionCount: number | null;
 }
+export interface VocabularyExample {
+  korean: string;
+  translations: Record<MeaningLanguage, string>;
+}
 export interface VocabularyWord {
   id: string; position: number; korean: string; partOfSpeech: string;
   meanings: Record<MeaningLanguage, string>; exampleKorean: string; exampleEnglish: string;
+  examples?: VocabularyExample[];
   audioUrl: string | null;
 }
 export interface VocabularyDetail extends VocabularySet { catalogPage: number; words: VocabularyWord[] }

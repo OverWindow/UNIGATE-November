@@ -48,6 +48,7 @@ class Vocabulary(models.Model):
     audio_created_at = models.DateTimeField(null=True)
     chinese_simplified = models.TextField(blank=True, default="", db_default="")
     indonesian = models.TextField(blank=True, default="", db_default="")
+    example_details = models.JSONField(null=True)
 
     class Meta:
         managed = False

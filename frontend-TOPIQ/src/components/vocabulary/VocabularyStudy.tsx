@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Minus, Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { createExampleAnalyzer } from "@/lib/vocabulary/vocabulary-analysis";
 import { useApp } from "@/app/providers";
 import { VocabularyError, vocabularyRequest, type MeaningLanguage, type VocabularyDetail } from "@/lib/vocabulary/vocabulary-api";
 import { defaultMeaningLanguage, vocabularyContent } from "@/lib/vocabulary/vocabulary-content";
 import { localizedPath } from "@/lib/locale-path";
 import VocabularyAudio from "./VocabularyAudio";
-import VocabularyExample from "./VocabularyExample";
+import VocabularyExamples from "./VocabularyExample";
 
 export default function VocabularyStudy({ id }: { id: string }) {
   const { language, user, status, isTestEnvironment } = useApp();
@@ -48,7 +49,6 @@ export default function VocabularyStudy({ id }: { id: string }) {
   }, [id, revision, status, user?.id, access]);
 
   useEffect(() => {
-    meaningRegion.current?.scrollTo({ top: 0, behavior: "instant" });
     const column = cardColumn.current;
     if (column && (column.getBoundingClientRect().top < 0 || column.getBoundingClientRect().top >= window.innerHeight)) {
       column.scrollIntoView({ block: "start", behavior: "instant" });
@@ -77,6 +77,25 @@ export default function VocabularyStudy({ id }: { id: string }) {
   const backHref = data ? `/vocabulary?level=${data.level}&page=${data.catalogPage}` : "/vocabulary";
   const word = data?.words[index];
   const meaning = word?.meanings[meaningLanguage]?.trim();
+  const examples = useMemo(() => {
+    if (!word) return [];
+    if (word.examples?.length) return word.examples;
+    // Older servers only return the primary Korean and English pair.
+    return [{ korean: word.exampleKorean, translations: { en: word.exampleEnglish, vi: "", ja: "", "zh-Hans": "", id: "" } }];
+  }, [word]);
+
+  function changeLanguage(next: MeaningLanguage) {
+    if (next === meaningLanguage) return;
+    setSelectedLanguage(next);
+    trackEvent("select_content", { content_type: "vocabulary_language", content_id: next });
+  }
+
+  function reveal() {
+    setRevealed(true);
+    trackEvent("select_content", { content_type: "vocabulary_examples", content_id: "reveal",
+      meaning_language: meaningLanguage, example_count: examples.length });
+  }
+
   if (error instanceof VocabularyError && error.code === "plus_required") return <div className="page-container vocabulary-status">
     <p>{t.plusRequired}</p>
     {!isTestEnvironment && <Link className="button button-primary" href={localizedPath("/plans", language)}>{t.viewPlus}</Link>}
@@ -99,7 +118,7 @@ export default function VocabularyStudy({ id }: { id: string }) {
         <div ref={cardColumn} className="vocabulary-card-column">
           <div className="vocabulary-toolbar">
             <p aria-live="polite">{t.currentWord} <strong>{index + 1} / {data.wordCount}</strong></p>
-            <label>{t.meaningLanguage}<select value={meaningLanguage} onChange={event => setSelectedLanguage(event.target.value as MeaningLanguage)}>
+            <label>{t.meaningLanguage}<select value={meaningLanguage} onChange={event => changeLanguage(event.target.value as MeaningLanguage)}>
               <option value="en" lang="en">English</option><option value="vi" lang="vi">Tiếng Việt</option><option value="ja" lang="ja">日本語</option>
               <option value="zh-Hans" lang="zh-Hans">中文（简体）</option><option value="id" lang="id">Bahasa Indonesia</option>
             </select></label>
@@ -110,15 +129,13 @@ export default function VocabularyStudy({ id }: { id: string }) {
             </div>
             <div className={`vocabulary-reveal-area${revealed ? " is-revealed" : ""}`}>
               <button className="button vocabulary-reveal" aria-expanded={revealed} aria-controls="vocabulary-meaning"
-                aria-hidden={revealed} tabIndex={revealed ? -1 : 0} disabled={revealed} onClick={() => setRevealed(true)}>{t.showMeaning}</button>
+                aria-hidden={revealed} tabIndex={revealed ? -1 : 0} disabled={revealed} onClick={reveal}>{t.showMeaning}</button>
               <div ref={meaningRegion} id="vocabulary-meaning" className={`vocabulary-meaning-region${revealed ? " is-open" : ""}`}
                 role="region" aria-label={t.showMeaning} tabIndex={-1} aria-hidden={!revealed} inert={!revealed}>
                 <p className="vocabulary-definition"><span className="vocabulary-definition-label">{t.meaning} :</span>
                   <span lang={meaning ? meaningLanguage : undefined}>{meaning || t.missingMeaning}</span></p>
-                <div className="vocabulary-example">
-                  {revealed ? <VocabularyExample key={`${word.id}:${word.exampleKorean}`} wordId={word.id} text={word.exampleKorean}
-                    analyzer={analyzer.current!} meaningLanguage={meaningLanguage} reload={() => setRevision(value => value + 1)} /> : <p lang="ko">{word.exampleKorean}</p>}
-                  <p className="vocabulary-example-translation" lang="en">{word.exampleEnglish}</p></div>
+                {revealed && <VocabularyExamples key={word.id} wordId={word.id} examples={examples}
+                  analyzer={analyzer.current!} meaningLanguage={meaningLanguage} reload={() => setRevision(value => value + 1)} />}
               </div>
             </div>
           </article>

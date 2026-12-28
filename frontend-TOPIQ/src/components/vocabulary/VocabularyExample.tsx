@@ -4,12 +4,13 @@ import { Info, X } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "@/app/providers";
+import { trackEvent } from "@/lib/analytics";
 import { vocabularyContent } from "@/lib/vocabulary/vocabulary-content";
-import { VocabularyError, vocabularyRequest, type ExampleMeaning, type MeaningLanguage } from "@/lib/vocabulary/vocabulary-api";
+import { VocabularyError, vocabularyRequest, type ExampleMeaning, type MeaningLanguage, type VocabularyExample } from "@/lib/vocabulary/vocabulary-api";
 import type { ExampleAnalysis, ExampleAnalyzer, ExampleSegment } from "@/lib/vocabulary/vocabulary-analysis";
 import { closeWithMotion } from "@/lib/modal-motion";
 
-type Selection = ExampleSegment & { trigger: HTMLButtonElement };
+type Selection = ExampleSegment & { trigger: HTMLButtonElement; version: string; exampleNumber: number };
 
 function ExampleHint({ label, message }: { label: string; message: string }) {
   const id = useId();
@@ -71,8 +72,8 @@ function ExampleHint({ label, message }: { label: string; message: string }) {
   </span>;
 }
 
-function MeaningPopup({ wordId, version, selection, meaningLanguage, close, reload }: {
-  wordId: string; version: string; selection: Selection; meaningLanguage: MeaningLanguage;
+function MeaningPopup({ wordId, selection, meaningLanguage, close, reload }: {
+  wordId: string; selection: Selection; meaningLanguage: MeaningLanguage;
   close: () => void; reload: () => void;
 }) {
   const { language } = useApp();
@@ -92,12 +93,17 @@ function MeaningPopup({ wordId, version, selection, meaningLanguage, close, relo
     const controller = new AbortController();
     setData(null); setError(null);
     const params = new URLSearchParams({ start: String(selection.start), end: String(selection.end),
-      surface: selection.text, candidates: JSON.stringify(selection.candidates), version, lang: meaningLanguage });
+      surface: selection.text, candidates: JSON.stringify(selection.candidates), version: selection.version, lang: meaningLanguage });
     void vocabularyRequest<ExampleMeaning>(`words/${wordId}/example-meaning/?${params}`, controller.signal)
-      .then(result => { if (!controller.signal.aborted) setData(result); })
+      .then(result => {
+        if (controller.signal.aborted || panel.current?.dataset.closing) return;
+        setData(result);
+        trackEvent("vocabulary_lookup_result", { meaning_language: meaningLanguage,
+          example_number: selection.exampleNumber, result_count: result.entries.length });
+      })
       .catch(cause => { if (!controller.signal.aborted) setError(cause); });
     return () => controller.abort();
-  }, [wordId, version, selection, meaningLanguage, revision]);
+  }, [wordId, selection, meaningLanguage, revision]);
 
   useLayoutEffect(() => {
     const popup = panel.current;
@@ -159,44 +165,65 @@ function MeaningPopup({ wordId, version, selection, meaningLanguage, close, relo
   </div>, document.body);
 }
 
-export default function VocabularyExample({ wordId, text, analyzer, meaningLanguage, reload }: {
-  wordId: string; text: string; analyzer: ExampleAnalyzer; meaningLanguage: MeaningLanguage; reload: () => void;
+export default function VocabularyExamples({ wordId, examples, analyzer, meaningLanguage, reload }: {
+  wordId: string; examples: VocabularyExample[]; analyzer: ExampleAnalyzer; meaningLanguage: MeaningLanguage; reload: () => void;
 }) {
   const { language } = useApp();
   const t = vocabularyContent[language];
-  const [data, setData] = useState<ExampleAnalysis | null>(null);
-  const [error, setError] = useState<unknown>(null);
+  const [results, setResults] = useState<PromiseSettledResult<ExampleAnalysis>[]>([]);
   const [revision, setRevision] = useState(0);
   const [selection, setSelection] = useState<Selection | null>(null);
-  const close = useCallback(() => setSelection(null), []);
+  // A previous popup's exit animation may finish after another term was selected.
+  const close = useCallback(() => setSelection(current => current === selection ? null : current), [selection]);
 
   useEffect(() => {
     const controller = new AbortController();
-    setData(null); setError(null); setSelection(null);
-    void analyzer.analyze(text, controller.signal).then(result => {
-      if (controller.signal.aborted) return;
-      if (result.segments.map(segment => segment.text).join("") !== text) throw new VocabularyError("example_changed", 409);
-      setData(result);
-    }).catch(cause => { if (!controller.signal.aborted) setError(cause); });
+    setResults([]); setSelection(null);
+    void Promise.allSettled(examples.map(async ({ korean }) => {
+      const result = await analyzer.analyze(korean, controller.signal);
+      if (result.segments.map(segment => segment.text).join("") !== korean) throw new VocabularyError("example_changed", 409);
+      return result;
+    })).then(analyses => { if (!controller.signal.aborted) setResults(analyses); });
     return () => controller.abort();
-  }, [analyzer, wordId, text, revision]);
+  }, [analyzer, examples, revision]);
 
-  const changed = error instanceof VocabularyError && error.code === "example_changed";
+  function selectWord(next: Selection) {
+    setSelection(next);
+    trackEvent("select_content", { content_type: "vocabulary_example_word", content_id: `example_${next.exampleNumber}`,
+      meaning_language: meaningLanguage });
+  }
+
+  const failed = results.find(result => result.status === "rejected");
+  const changed = failed?.reason instanceof VocabularyError && failed.reason.code === "example_changed";
   return <>
-    <div className="vocabulary-example-line"><p lang="ko" className="vocabulary-example-text">{data ? data.segments.map((segment, index) => !segment.candidates.length ? segment.text
-      : <button key={index} type="button" className="vocabulary-example-word" aria-label={`${segment.text}: ${t.dictionaryLookup}`}
-          aria-haspopup="dialog" aria-expanded={selection?.start === segment.start}
-          onClick={event => setSelection({ ...segment, trigger: event.currentTarget })}>
-          {segment.text}
-        </button>) : text}</p>
-      {!error && data?.segments.some(segment => segment.candidates.length) &&
-        <ExampleHint label={`${t.example}: ${t.dictionaryLookup}`} message={t.dictionaryHint} />}
-    </div>
-    {error ? <div className="vocabulary-dictionary-status" role="status">
+    <ol className="vocabulary-examples" aria-label={t.example}>
+      {examples.map(({ korean, translations }, index) => {
+        const result = results[index];
+        const analysis = result?.status === "fulfilled" ? result.value : null;
+        const translation = translations[meaningLanguage]?.trim();
+        const exampleNumber = index + 1;
+        return <li key={index} className="vocabulary-example">
+          <div className="vocabulary-example-line">
+            <p lang="ko" className="vocabulary-example-text">{analysis ? analysis.segments.map(segment => !segment.candidates.length ? segment.text
+              : <button key={segment.start} type="button" className="vocabulary-example-word" aria-label={`${segment.text}: ${t.dictionaryLookup}`}
+                  aria-haspopup="dialog" aria-expanded={selection?.exampleNumber === exampleNumber && selection.start === segment.start}
+                  onClick={event => selectWord({ ...segment, trigger: event.currentTarget, version: analysis.version, exampleNumber })}>
+                  {segment.text}
+                </button>) : korean}</p>
+            {index === 0 && analysis?.segments.some(segment => segment.candidates.length) &&
+              <ExampleHint label={`${t.example}: ${t.dictionaryLookup}`} message={t.dictionaryHint} />}
+          </div>
+          <p className="vocabulary-example-translation" lang={translation ? meaningLanguage : undefined}>
+            {translation || t.dictionaryMissingTranslation}
+          </p>
+        </li>;
+      })}
+    </ol>
+    {failed ? <div className="vocabulary-dictionary-status" role="status">
       {changed ? t.dictionaryChanged : t.dictionaryError}{" "}
       <button type="button" className="vocabulary-dictionary-link" onClick={changed ? reload : () => setRevision(value => value + 1)}>{changed ? t.dictionaryReload : t.retry}</button>
-    </div> : !data && <div className="vocabulary-dictionary-status" role="status">{t.analysisLoading}</div>}
-    {data && selection && <MeaningPopup key={`${data.version}:${selection.start}:${meaningLanguage}`} wordId={wordId}
-      version={data.version} selection={selection} meaningLanguage={meaningLanguage} close={close} reload={reload} />}
+    </div> : !results.length && <div className="vocabulary-dictionary-status" role="status">{t.analysisLoading}</div>}
+    {selection && <MeaningPopup key={`${selection.exampleNumber}:${selection.start}:${meaningLanguage}`} wordId={wordId}
+      selection={selection} meaningLanguage={meaningLanguage} close={close} reload={reload} />}
   </>;
 }

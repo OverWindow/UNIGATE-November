@@ -412,10 +412,11 @@ Django가 테스트 DB를 생성·마이그레이션·삭제하며 서비스 DB�
 비회원도 동일하게 이용하며 이어서 학습, 완료 표시, 단어별 암기 상태, 오늘의 복습은 제공하지 않습니다.
 세트를 다시 열면 첫 단어에서 시작합니다. 사이트 UI 언어(한국어·영어·인도네시아어·중국어 간체·베트남어)와 뜻 언어는 별개이며,
 중국어 간체와 베트남어 화면에서는 단어장·퀴즈의 뜻도 해당 언어로 시작하고 나머지 화면에서는 영어로 시작합니다. 뜻 언어에서 영어·베트남어·일본어·중국어 간체(`中文（简体）`)·인도네시아어(`Bahasa Indonesia`)를 선택합니다.
-선택한 언어의 뜻이 비어 있으면 현재 UI 언어로 미등록 안내를 표시합니다. 예문은 한국어와 영어 번역을 제공합니다.
+뜻 언어를 바꾸면 단어 뜻과 한국어 예문 최대 3개의 번역이 함께 바뀝니다. 각 문장의 한국어 단어를 눌러 같은 언어로 사전을 조회할 수 있습니다.
+뜻이나 번역이 비어 있으면 해당 위치에 현재 UI 언어로 미등록 안내를 표시합니다. 번역이 없는 문장도 한국어 원문과 단어 클릭 기능은 유지합니다.
 
 원본 `topik_bank.vocabulary`는 읽기 전용 unmanaged 모델로 연결합니다. 조회·세트 등록은 원본 데이터를 변경하지 않습니다.
-Hub와의 구조 정합화는 아래 Django migration으로 관리하며, 단어·음성 데이터 전송은 Hub에서 수행합니다.
+Hub와의 구조 정합화는 아래 Django migration으로 관리하며, 단어·예문·음성 데이터 전송은 Hub에서 수행합니다.
 세트 구성용 테이블은 `vocabulary_sets`(급수·세트 번호), `vocabulary_set_items`(원본 단어 ID·세트 내 순서) 두 개입니다.
 원본 ID는 Hub의 데이터 관리를 막는 외래키 없이 참조하며, 등록 시와 세트 조회 시 원본 존재·급수 일치를 검사합니다.
 원본 단어 삭제·급수 변경으로 연결이 맞지 않으면 자동 재배치하지 않고 명령을 중단하거나 API가 503을 반환합니다.
@@ -425,10 +426,10 @@ Hub와의 구조 정합화는 아래 Django migration으로 관리하며, 단어
 로컬 최초 설치 시 사용자가 `backend/`에서 아래 순서로 **수동 실행**합니다. 이미 단어장이 등록된 환경에서는 새 백엔드 코드 반영 후 3단계만 실행하면 가나다순이 적용됩니다.
 
 ```powershell
-# 1. 서비스 테이블 생성 및 기존 vocabulary에 Hub 014 음성·015 언어 컬럼 적용
+# 1. 서비스 테이블 생성 및 기존 vocabulary에 Hub 014 음성·015 언어·019 예문 컬럼 적용
 .\.venv\Scripts\python.exe manage.py migrate
 
-# 2. Hub에서 '서버에 단어장 등록' → '등록 내용 확인' → '선택 서버에 단어장 등록'
+# 2. Hub에서 '서버에 단어장·문제 등록' → '단어장' → '등록 내용 확인' → '선택 서버에 단어장 등록'
 
 # 3. 세트 배정 변경 건수를 확인한 뒤 적용
 .\.venv\Scripts\python.exe manage.py create_vocabulary_sets --check
@@ -480,8 +481,7 @@ python manage.py create_vocabulary_sets
 오류로 중단하고 해당 migration의 변경을 롤백하므로 원인을 확인한 뒤 다시 실행하세요.
 원본 테이블이 없는 DB에서는 생성하지 않고 건너뜁니다. 이후 음성 기능이 준비된 Hub 원본을 전송하면
 Hub 원본의 전체 컬럼과 제약이 함께 생성됩니다. Hub 원본에도 음성 구조가 준비되어 있어야 합니다.
-Hub 015 언어 컬럼이 먼저 생성되어 있어도 음성 컬럼 추가 또는 기존 구조 검증을 수행하며,
-두 기능의 컬럼 추가 순서가 달라도 허용합니다.
+Hub 015 언어 컬럼이나 019 예문 컬럼이 먼저 생성되어 있어도 해당 구조를 검증하고 음성 컬럼을 적용합니다.
 
 기존 설치도 새 백엔드를 시작하기 전에 `backend/`에서 사용자가
 `.\.venv\Scripts\python.exe manage.py migrate`를 **수동 실행**한 뒤 Hub에서 대상을 선택해 전송합니다.
@@ -544,13 +544,13 @@ Hub 015와 동일한 `chinese_simplified`(중국어 간체), `indonesian`(인도
 기존 단어·음성·ID·자동 증가 상태·세트 연결과 이미 등록된 번역은 보존합니다.
 이미 있는 언어 컬럼은 타입·NULL 허용·기본값을 검사하고, 일치하는 경우 없는 컬럼만 추가합니다.
 불일치하면 오류로 중단하고 해당 migration의 변경을 롤백합니다.
-원본 테이블이 없으면 생성하지 않고 건너뛰므로 이후 Hub에서 012·014·015가 적용된 원본을 전송합니다.
+원본 테이블이 없으면 생성하지 않고 건너뛰므로 이후 Hub에서 012·014·015·019가 적용된 원본을 전송합니다.
 
 **로컬 적용:** 새 백엔드를 시작하거나 Hub에서 번역을 전송하기 전에 사용자가 `backend/`에서 수동 실행합니다.
 
 ```powershell
 $env:DJANGO_ENV = 'development'
-.\.venv\Scripts\python.exe manage.py migrate question_bank 0007_vocabulary_languages
+.\.venv\Scripts\python.exe manage.py migrate question_bank
 ```
 
 이 명령은 DB 구조와 Django migration 이력을 변경하며 해당 migration에 필요한 미적용 선행 migration도 실행합니다.
@@ -560,12 +560,43 @@ $env:DJANGO_ENV = 'development'
 기존 `GET /api/vocabulary/sets/{id}/`의 `meanings`는 `en`, `vi`, `ja`, `zh-Hans`, `id`를 반환하며,
 `zh-Hans`는 `chinese_simplified`, `id`는 `indonesian` 컬럼을 조회합니다. 미등록 뜻은 빈 문자열로 반환합니다.
 뜻 선택 기능은 기존 0007 컬럼을 사용하며 새 API·테이블·추가 DB 컬럼·관리 명령·워커는 없습니다.
-0007 적용 후 새 백엔드를 재시작하고, `frontend-TOPIQ/`에서 `npm run build`를 수동 실행해 프론트엔드를 배포합니다.
+문제은행 migration 적용 후 새 백엔드를 재시작하고, `frontend-TOPIQ/`에서 `npm run build`를 수동 실행해 프론트엔드를 배포합니다.
 번역 유실을 막기 위해 역적용은 지원하지 않습니다.
 
 검증은 격리된 PostgreSQL 테스트 DB에 합성 데이터를 만들어 `backend/`에서
 `.\.venv\Scripts\python.exe manage.py test question_bank.tests.test_vocabulary_migration vocabulary --noinput`으로 실행합니다.
 Hub 구조 일치·기존 데이터 보존·DB 기본값과 NOT NULL·재적용·음성/언어 적용 순서·잘못된 구조의 롤백을 검사합니다.
+
+### Hub 다국어 예문 연동
+
+`backend/migration/question_bank/0010_vocabulary_examples.py`는 Hub 019와 동일하게 기존
+`topik_bank.vocabulary`에 `example_details` 컬럼 하나를 추가합니다. 타입은 `JSONB`이고 NULL을 허용하며 기본값은 없습니다.
+Hub에서 먼저 추가했다면 구조를 검사하고 기존 데이터를 유지합니다. 원본 테이블이 없으면 건너뛰며 전송한 예문을 보존하기 위해 역적용은 지원하지 않습니다.
+새 API·테이블·관리 명령은 없습니다.
+
+기존 로컬 단어장에 처음 적용할 때는 Hub 원본에 019가 적용되어 있는지 확인하고 새 백엔드 실행 전에 사용자가 `backend/`에서 다음 명령을 **수동 실행**합니다.
+
+```powershell
+$env:DJANGO_ENV = 'development'
+.\.venv\Scripts\python.exe manage.py migrate question_bank
+```
+
+이 명령은 미적용 문제은행 migration과 필요한 선행 migration을 적용하고 이력을 기록합니다. 예문 데이터는 Hub에서 전송합니다.
+운영에서는 기존 `backend/deploy/start.sh`가 Gunicorn 시작 전에 `migrate --noinput`을 **자동 실행**합니다.
+새 백엔드와 TOPIQ 프론트엔드를 배포한 뒤 다음 순서로 동기화합니다.
+
+1. Hub에서 **TOPIK 단어장 → 서버에 단어장·문제 등록**을 열고 **단어장**과 대상 서버를 선택합니다.
+2. **등록 내용 확인**에서 전체 동기화의 변경·삭제 건수를 확인한 뒤 **선택 서버에 단어장 등록**을 수동 실행합니다.
+3. TOPIQ 단어장 학습 화면을 새로고침합니다. 일본어 번역을 나중에 보충하는 경우에도 이 세 단계만 반복합니다.
+   예문·번역만 바뀌면 추가 migration, 세트 재등록, 재배포가 필요 없습니다.
+
+`GET /api/vocabulary/sets/{id}/`는 기존 `exampleKorean`, `exampleEnglish`를 유지하고 각 단어에 `examples` 배열을 반환합니다.
+각 항목은 `korean`과 `translations`(`en`, `vi`, `ja`, `zh-Hans`, `id`)로 구성하며 미등록 번역은 빈 문자열입니다.
+첫 문장의 한국어·영어는 기존 컬럼을 사용하고 다른 번역은 `example_details`의 `primary_japanese` 등에서 가져옵니다.
+두 번째와 세 번째 문장 및 번역은 `additional_examples`에서 읽습니다. 예문 데이터가 NULL이거나 Hub의 `source_hash`가 현재 원본과 다르면 첫 문장의 한국어·영어만 사용합니다.
+
+GA4 `select_content`는 예문 열람·뜻 언어 변경·예문 단어 선택을 구분합니다.
+사전 응답을 받으면 `vocabulary_lookup_result`로 예문 번호·뜻 언어·결과 수를 기록합니다. 단어와 문장 본문은 전송하지 않습니다.
 
 ### 예문 단어 뜻 조회
 
@@ -588,7 +619,7 @@ Hub 구조 일치·기존 데이터 보존·DB 기본값과 NOT NULL·재적용�
 뜻 조회 입력은 `start`, `end`(Unicode 코드 포인트, 끝 제외), `surface`,
 `candidates`(JSON 배열, 예: `[["먹다",5]]`), `version`, `lang`입니다.
 버전은 `4:garu-0.13.0:segments=1` + NUL + 예문을 UTF-8 SHA-256으로 계산합니다.
-서버는 제공 중인 단어·급수 연결, 예문 버전, 완전한 클릭 구간·표면형, 후보 개수·길이·품사를 검증합니다.
+서버는 제공 중인 단어·급수 연결을 확인하고 해당 단어의 예문 중 버전이 일치하는 문장에서 클릭 구간·표면형, 후보 개수·길이·품사를 검증합니다.
 서버가 재분석하지 않으므로 후보의 언어적 정확성을 인증하지는 않습니다.
 응답은 `surface`, `entries: [{id, headword, partOfSpeech, sourceUrl, senses}]`입니다.
 입력 오류 400, 없는 단어 404, 변경된 예문 409, 사전 장애 503을 반환합니다.
@@ -717,15 +748,8 @@ Hub에서 문제를 수정할 때는 `updated_at`도 갱신해야 합니다. 삭
 새 DB 테이블·컬럼·인덱스를 만들거나 기존 문제·세트·사용자 데이터를 변경하지 않습니다.
 문제 테이블 조회가 실패해도 단어 목록·학습은 유지하고 `문제 확인 불가`를 표시하며, 퀴즈 API는 503을 반환합니다.
 
-로컬 적용은 사용자가 **기존 `0007_vocabulary_languages`까지 적용된 개발 DB**에서 아래 명령을 수동 실행합니다.
-목적은 기존 문제 테이블의 모델 매핑 이력 등록이며 `django_migrations`에 적용 이력만 기록합니다.
-백엔드 재시작 전에 실행하고, 에이전트나 `runserver`는 자동 적용하지 않습니다.
-
-```powershell
-cd backend
-$env:DJANGO_ENV = 'development'
-.\.venv\Scripts\python.exe manage.py migrate question_bank 0008_vocabulary_questions
-```
+로컬에서는 위 [Hub 다국어 예문 연동](#hub-다국어-예문-연동) 절차의 `migrate question_bank`에 미적용 상태인 `0008`도 포함됩니다.
+`0008` 자체는 기존 문제 테이블의 모델 매핑 이력만 `django_migrations`에 기록합니다.
 
 운영 배포 전에는 대상 DB에 Hub의 `topik_bank.vocabulary_questions` 테이블과 문제 데이터가 준비되어 있는지 확인합니다.
 이 migration은 원본 문제 테이블을 생성하거나 데이터를 전송하지 않습니다. 원본이 없으면 Hub의 단어 문제 전송을 먼저 수행합니다.
@@ -739,7 +763,8 @@ $env:DJANGO_ENV = 'development'
 | --- | --- | --- |
 | GET | `/api/vocabulary/levels/` | 등록된 급수별 단어·세트 수 |
 | GET | `/api/vocabulary/sets/?level=3&page=1` | 급수별 세트 목록, 24세트씩 페이지 구분 |
-| GET | `/api/vocabulary/sets/{id}/` | 세트의 단어·다섯 언어 뜻·한국어/영어 예문·발음 URL |
+| GET | `/api/vocabulary/sets/{id}/` | 세트의 단어·다섯 언어 뜻·한국어 예문 최대 3개와 다섯 언어 번역·발음 URL |
+| GET | `/api/vocabulary/words/{word_id}/example-meaning/` | 각 한국어 예문에서 선택한 단어의 사전 뜻과 번역 |
 | GET | `/api/vocabulary/sets/{id}/questions/` | 단어당 하나의 문장 빈칸 문제·보기·버전 조회 |
 | GET | `/api/vocabulary/sets/{id}/questions/{question_id}/check/?version={version}` | 해당 문항의 정답 번호·해설과 단어 뜻 조회 |
 

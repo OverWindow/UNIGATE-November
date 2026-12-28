@@ -76,15 +76,16 @@ def apply_schema(apps, schema_editor):
         base = [(name, "bigint" if name == "vocabulary_id" else "smallint" if name == "topik_level" else "text",
                  True, "a" if name == "vocabulary_id" else "", "''::text" if name == "part_of_speech" else None)
                 for name in BASE_FIELDS]
-        expected = base + [(name, kind, False, "", None) for name, kind in AUDIO_TYPES.items()]
-        languages = [(name, "text", True, "", "''::text")
-                     for name in ("chinese_simplified", "indonesian")]
         current = sorted(columns(cursor))
-        # Hub 015 may already be present, with either feature applied first.
-        if current not in [sorted(fields) for fields in (base, expected, base + languages, expected + languages)]:
+        names = {field[0] for field in current}
+        # Hub 015 and 019 may precede the audio migration.
+        if "chinese_simplified" in names:
+            base.extend((name, "text", True, "", "''::text") for name in ("chinese_simplified", "indonesian"))
+        if "example_details" in names:
+            base.append(("example_details", "jsonb", False, "", None))
+        expected = base + [(name, kind, False, "", None) for name, kind in AUDIO_TYPES.items()]
+        if current not in (sorted(base), sorted(expected)):
             raise RuntimeError("Incompatible vocabulary columns; check the Hub schema before migrating.")
-        if any(field[0] == "chinese_simplified" for field in current):
-            expected += languages
         schema_editor.execute(UPGRADE_SQL, params=None)
         cursor.execute("""SELECT pg_get_constraintdef(oid),convalidated FROM pg_constraint
             WHERE conrelid='topik_bank.vocabulary'::regclass AND conname='vocabulary_audio_complete'""")

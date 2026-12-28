@@ -182,6 +182,9 @@ class VocabularyTests(TransactionTestCase):
             "id": "30001", "position": 1, "korean": "테스트1", "partOfSpeech": "",
             "meanings": {"en": "test 1", "vi": "thử 1", "ja": "テスト1", "zh-Hans": "测试1", "id": "ujian 1"},
             "exampleKorean": "한국어 예문입니다.", "exampleEnglish": "An example sentence.",
+            "examples": [{"korean": "한국어 예문입니다.", "translations": {
+                "en": "An example sentence.", "vi": "", "ja": "", "zh-Hans": "", "id": "",
+            }}],
             "audioUrl": None,
         })
         self.assertEqual(self.client.get(path).json(), data)
@@ -190,6 +193,58 @@ class VocabularyTests(TransactionTestCase):
             for method in (self.client.post, self.client.put, self.client.delete):
                 self.assertEqual(method(endpoint).status_code, 405)
         self.assertEqual(self.client.put(path + "progress/").status_code, 404)
+
+    def test_hub_examples_keep_missing_translations_empty_until_retransferred(self):
+        self.register()
+        group = VocabularySet.objects.filter(topik_level=3).first()
+        path = f"/api/vocabulary/sets/{group.pk}/"
+        word = Vocabulary.objects.filter(pk=30001)
+        details = {
+            "primary_sense": "뜻풀이", "primary_indonesian": "id1", "primary_chinese_simplified": "zh1",
+            "primary_vietnamese": "vi1", "additional_examples": [
+                {"korean": "두 번째.", "english": "en2", "vietnamese": "vi2", "indonesian": "id2",
+                 "chinese_simplified": "zh2", "japanese": "  "},
+                {"korean": "세 번째.", "english": "en3", "vietnamese": "vi3", "indonesian": "id3",
+                 "chinese_simplified": "zh3", "japanese": "ja3", "sense": "뜻풀이"},
+            ],
+        }
+        word.update(example_details=details)
+        expected = [
+            {"korean": "한국어 예문입니다.", "translations": {
+                "en": "An example sentence.", "vi": "vi1", "ja": "", "zh-Hans": "zh1", "id": "id1",
+            }},
+            {"korean": "두 번째.", "translations": {
+                "en": "en2", "vi": "vi2", "ja": "", "zh-Hans": "zh2", "id": "id2",
+            }},
+            {"korean": "세 번째.", "translations": {
+                "en": "en3", "vi": "vi3", "ja": "ja3", "zh-Hans": "zh3", "id": "id3",
+            }},
+        ]
+        self.assertEqual(self.client.get(path).json()["words"][0]["examples"], expected)
+        details["primary_japanese"] = "ja1"
+        details["additional_examples"][0]["japanese"] = "ja2"
+        word.update(example_details=details)
+        expected[0]["translations"]["ja"] = "ja1"
+        expected[1]["translations"]["ja"] = "ja2"
+        self.assertEqual(self.client.get(path).json()["words"][0]["examples"], expected)
+
+    def test_malformed_hub_data_does_not_break_the_set_or_expose_extra_fields(self):
+        self.register()
+        group = VocabularySet.objects.filter(topik_level=3).first()
+        path = f"/api/vocabulary/sets/{group.pk}/"
+        Vocabulary.objects.filter(pk=30001).update(example_details=["invalid"])
+        Vocabulary.objects.filter(pk=30010).update(example_details={
+            "primary_japanese": {}, "additional_examples": [
+                None, {"korean": "다른 예문.", "english": [], "japanese": "ja"}, {"korean": "네 번째."},
+            ],
+        })
+        first, second = self.client.get(path).json()["words"][:2]
+        self.assertEqual(len(first["examples"]), 1)
+        self.assertEqual(len(second["examples"]), 2)
+        self.assertEqual(second["examples"][0]["translations"]["ja"], "")
+        self.assertEqual(second["examples"][1], {"korean": "다른 예문.", "translations": {
+            "en": "", "vi": "", "ja": "ja", "zh-Hans": "", "id": "",
+        }})
 
     def test_untranslated_meanings_remain_empty_without_changing_source(self):
         self.register()
@@ -235,8 +290,12 @@ class VocabularyTests(TransactionTestCase):
         last = self.client.get("/api/vocabulary/sets/?level=6&page=2").json()
         self.assertEqual((len(first["sets"]), len(last["sets"]), first["totalSets"]), (24, 1, 25))
         self.assertEqual(last["sets"][0]["number"], 25)
-        detail = self.client.get(f"/api/vocabulary/sets/{last['sets'][0]['id']}/").json()
+        path = f"/api/vocabulary/sets/{last['sets'][0]['id']}/"
+        self.assertEqual(self.client.get(path).status_code, 403)
+        with patch("vocabulary.views.can_access_set", return_value=True):
+            detail = self.client.get(path).json()
         self.assertEqual(detail["catalogPage"], 2)
+        self.assertEqual(len(detail["words"][0]["examples"]), 1)
         for query in ("level=2", "level=x", "page=0", "page=-1", "page=x", "page=1000001"):
             self.assertEqual(self.client.get("/api/vocabulary/sets/?" + query).status_code, 400)
         self.assertEqual(self.client.get("/api/vocabulary/sets/?level=6&page=3").status_code, 404)
@@ -250,7 +309,7 @@ class VocabularyTests(TransactionTestCase):
         catalog_fields = {"vocabulary_id", "korean", "topik_level"}
         detail_fields = catalog_fields | {
             "part_of_speech", "english", "vietnamese", "japanese", "chinese_simplified", "indonesian",
-            "example_korean", "example_english",
+            "example_korean", "example_english", "example_details",
             "audio_storage_bucket", "audio_storage_path", "audio_file_sha256",
         }
         for path, expected_fields, result_key, count in (

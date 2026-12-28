@@ -11,7 +11,7 @@ from accounts.plans import has_active_plan
 from question_bank.models import Vocabulary, VocabularyQuestion
 from .models import VocabularySet
 from .services import (LEVELS, PAGE_SIZE, VocabularyUnavailable, audio_url, quiz_word_ids,
-                       set_summary, source_words, validate_question, word_meanings)
+                       set_summary, source_words, validate_question, word_examples, word_meanings)
 
 
 def response(data, status=200):
@@ -90,6 +90,7 @@ def detail(request, set_id):
             "partOfSpeech": word.part_of_speech,
             "meanings": word_meanings(word),
             "exampleKorean": word.example_korean, "exampleEnglish": word.example_english,
+            "examples": word_examples(word),
             "audioUrl": audio_url(word),
         })
     return response(data)

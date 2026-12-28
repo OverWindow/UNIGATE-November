@@ -2,12 +2,18 @@ import re
 
 from django.conf import settings
 from django.db import DatabaseError, transaction
+from django.db.models import Func, JSONField, TextField
+from django.db.models.functions import MD5, Cast
 
 from question_bank.models import Vocabulary, VocabularyQuestion
 
 
 LEVELS = (3, 4, 5, 6)
 PAGE_SIZE = 24
+TRANSLATION_FIELDS = {
+    "en": "english", "vi": "vietnamese", "ja": "japanese",
+    "zh-Hans": "chinese_simplified", "id": "indonesian",
+}
 
 
 class VocabularyUnavailable(Exception):
@@ -41,13 +47,52 @@ def split_words(word_ids, *, minimum_sets=0):
     return groups
 
 
+def words_with_examples(*fields):
+    # Match Hub's source_hash, including PostgreSQL's JSONB formatting and field order.
+    source = Func(
+        "korean", "part_of_speech", "english", "vietnamese", "japanese", "chinese_simplified", "indonesian",
+        "example_korean", "example_english", "topik_level", function="jsonb_build_array", output_field=JSONField(),
+    )
+    return Vocabulary.objects.only("example_korean", "example_english", "example_details", *fields).annotate(
+        example_source_hash=MD5(Cast(source, TextField())),
+    )
+
+
+def word_examples(word):
+    details = word.example_details
+    if not isinstance(details, dict) or details.get("source_hash") not in (None, word.example_source_hash):
+        details = {}
+    primary = {field: details.get(f"primary_{field}") for field in TRANSLATION_FIELDS.values()}
+    primary.update(korean=word.example_korean, english=word.example_english)
+    extra = details.get("additional_examples")
+    sentences = [primary]
+    if isinstance(extra, list):
+        sentences.extend(extra[:2])
+
+    examples = []
+    for sentence in sentences:
+        if not isinstance(sentence, dict):
+            continue
+        korean = sentence.get("korean")
+        if not isinstance(korean, str) or not korean.strip():
+            continue
+        translations = {}
+        for language, field in TRANSLATION_FIELDS.items():
+            value = sentence.get(field)
+            translations[language] = value.strip() if isinstance(value, str) else ""
+        examples.append({"korean": korean, "translations": translations})
+    return examples
+
+
 def source_words(sets, *, include_details=False):
     entries = [(group, list(group.items.all())) for group in sets]
     fields = ("vocabulary_id", "korean", "topik_level")
     if include_details:
-        fields += ("part_of_speech", "english", "vietnamese", "japanese", "chinese_simplified", "indonesian",
-                   "example_korean", "example_english", "audio_storage_bucket", "audio_storage_path", "audio_file_sha256")
-    words = Vocabulary.objects.only(*fields).in_bulk([item.vocabulary_id for _, items in entries for item in items])
+        source = words_with_examples(*fields, "part_of_speech", *TRANSLATION_FIELDS.values(),
+                                     "audio_storage_bucket", "audio_storage_path", "audio_file_sha256")
+    else:
+        source = Vocabulary.objects.only(*fields)
+    words = source.in_bulk([item.vocabulary_id for _, items in entries for item in items])
     for group, items in entries:
         if not 1 <= len(items) <= 20 or [item.position for item in items] != list(range(1, len(items) + 1)):
             raise VocabularyUnavailable
@@ -78,8 +123,7 @@ def validate_question(question):
 
 
 def word_meanings(word):
-    return {"en": word.english, "vi": word.vietnamese, "ja": word.japanese,
-            "zh-Hans": word.chinese_simplified, "id": word.indonesian}
+    return {language: getattr(word, field) for language, field in TRANSLATION_FIELDS.items()}
 
 
 def set_summary(group, words, quiz_words):
